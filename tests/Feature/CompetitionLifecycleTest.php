@@ -71,6 +71,24 @@ test('competition lifecycle transitions are explicit and ordered', function () {
     expect($competition->fresh()->status)->toBe(CompetitionLifecycleService::EVALUATION);
 });
 
+test('competition details display why results cannot be published before generation', function () {
+    $owner = User::factory()->create();
+    $competition = lifecycleTestCompetition($owner, CompetitionLifecycleService::EVALUATION);
+
+    $this->actingAs($owner)
+        ->from(route('competitions.show', $competition))
+        ->followingRedirects()
+        ->post(route('competitions.status.update', $competition), [
+            'status' => CompetitionLifecycleService::RESULTS_PUBLISHED,
+            'expected_status' => CompetitionLifecycleService::EVALUATION,
+        ])
+        ->assertOk()
+        ->assertSee('يرجى مراجعة البيانات التالية:')
+        ->assertSee('يجب توليد نتيجة واحدة على الأقل قبل نشر النتائج.');
+
+    expect($competition->fresh()->status)->toBe(CompetitionLifecycleService::EVALUATION);
+});
+
 test('published competitions do not accept registrations until registration is open', function () {
     $owner = User::factory()->create();
     $competition = lifecycleTestCompetition($owner, CompetitionLifecycleService::PUBLISHED);

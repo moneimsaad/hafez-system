@@ -279,6 +279,11 @@ test('result success boundary uses the assigned compatibility branch passing sco
         'name' => $level->name, 'memorization_amount' => $level->memorization_amount,
         'min_age' => 10, 'max_age' => 17, 'total_score' => 100, 'passing_score' => 65,
     ]);
+    $committee = Committee::create([
+        'competition_id' => $competition->id, 'branch_id' => $branch->id,
+        'name' => 'لجنة حد النجاح', 'exam_date' => now(), 'location' => 'القاعة',
+    ]);
+    CommitteeJudge::create(['committee_id' => $committee->id, 'judge_id' => $owner->id]);
 
     foreach ([64, 65, 80] as $index => $score) {
         $student = Student::create([
@@ -288,6 +293,7 @@ test('result success boundary uses the assigned compatibility branch passing sco
             'address' => 'العنوان', 'city' => 'Cairo', 'center_name' => 'المركز',
         ]);
         $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
+        CommitteeStudent::create(['committee_id' => $committee->id, 'student_id' => $student->id, 'registration_id' => $registration->id]);
         Evaluation::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'judge_id' => $owner->id, 'memorization_score' => $score, 'tajweed_score' => 0, 'performance_score' => 0, 'discipline_score' => 0, 'total_score' => $score, 'percentage' => $score, 'status' => 'submitted']);
     }
 

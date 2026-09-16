@@ -13,6 +13,7 @@
     </x-slot>
         <div class="container-fluid py-4 px-3 px-lg-4">
         <x-ui.alert />
+        <x-ui.validation-errors />
         @php
             $hasBranches = $competition->competitionBranches()->exists();
             $registrationReady = app(\App\Services\CompetitionStatusService::class)->isRegistrationOpen($competition);

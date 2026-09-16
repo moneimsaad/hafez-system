@@ -43,7 +43,9 @@ class ResultController extends Controller
         $competitionIds = (clone $authorizedQuery)->select('competition_id')->distinct();
         $branchIds = (clone $authorizedQuery)->select('branch_id')->distinct();
         $generationCompetitions = Competition::query()
-            ->with('competitionBranches')
+            ->with(['competitionBranches' => fn ($query) => $query->withCount([
+                'registrations as approved_registrations_count' => fn ($registrations) => $registrations->where('status', 'approved'),
+            ])])
             ->when(auth()->user()->role === 'User', fn ($q) => $q->where('created_by', auth()->id()))
             ->whereHas('competitionBranches')
             ->orderBy('title')

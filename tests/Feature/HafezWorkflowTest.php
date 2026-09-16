@@ -935,6 +935,9 @@ test('authorized owner can generate results with ranking and cannot expose forei
     $owner = User::factory()->create(); $other = User::factory()->create(); $student = workflowStudent();
     $competition = workflowCompetition($owner); $branch = workflowBranch($competition);
     $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
+    $committee = Committee::create(['competition_id' => $competition->id, 'name' => 'Ranking Committee', 'branch_id' => $branch->id, 'exam_date' => now(), 'location' => 'Room']);
+    CommitteeJudge::create(['committee_id' => $committee->id, 'judge_id' => $owner->id]);
+    CommitteeStudent::create(['committee_id' => $committee->id, 'student_id' => $student->id, 'registration_id' => $registration->id]);
     Evaluation::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'judge_id' => $owner->id, 'memorization_score' => 30, 'tajweed_score' => 25, 'performance_score' => 20, 'discipline_score' => 15, 'total_score' => 90, 'percentage' => 90, 'status' => 'submitted']);
     $this->actingAs($owner)->post(route('results.generate'), ['competition_id' => $competition->id, 'branch_id' => $branch->id])->assertRedirect();
     $result = Result::firstOrFail(); expect($result->rank)->toBe(1);
@@ -944,8 +947,9 @@ test('authorized owner can generate results with ranking and cannot expose forei
 test('result generation rejects a registration until every assigned judge submits', function () {
     $owner = User::factory()->create();
     $judgeOne = User::factory()->create();
-    $judgeTwo = User::factory()->create();
+    $judgeTwo = User::factory()->create(['name' => 'الحكم الناقص']);
     $student = workflowStudent();
+    $student->update(['full_name' => 'طالب التشخيص']);
     $competition = workflowCompetition($owner);
     $branch = workflowBranch($competition);
     $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
@@ -957,13 +961,94 @@ test('result generation rejects a registration until every assigned judge submit
     CommitteeStudent::create(['committee_id' => $committee->id, 'student_id' => $student->id, 'registration_id' => $registration->id]);
     Evaluation::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'judge_id' => $judgeOne->id, 'memorization_score' => 30, 'tajweed_score' => 25, 'performance_score' => 20, 'discipline_score' => 15, 'total_score' => 90, 'percentage' => 90, 'status' => 'submitted']);
 
-    $this->actingAs($owner)->post(route('results.generate'), ['competition_id' => $competition->id, 'branch_id' => $branch->id])
-        ->assertSessionHasErrors(['branch_id' => 'لم تكتمل تقييمات جميع الحكام لهذا الطالب بعد.']);
+    $response = $this->actingAs($owner)->post(route('results.generate'), ['competition_id' => $competition->id, 'branch_id' => $branch->id])
+        ->assertSessionHasErrors('branch_id');
+    $messages = $response->getSession()->get('errors')->getBag('default')->get('branch_id');
+    expect(implode(' ', $messages))
+        ->toContain('طالب التشخيص')
+        ->toContain('الحكم الناقص')
+        ->toContain('الإجراء المطلوب');
     expect(Result::where('registration_id', $registration->id)->exists())->toBeFalse();
 
     Evaluation::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'judge_id' => $judgeTwo->id, 'memorization_score' => 28, 'tajweed_score' => 24, 'performance_score' => 19, 'discipline_score' => 14, 'total_score' => 85, 'percentage' => 85, 'status' => 'submitted']);
     $this->actingAs($owner)->post(route('results.generate'), ['competition_id' => $competition->id, 'branch_id' => $branch->id])->assertRedirect();
     expect(Result::where('registration_id', $registration->id)->exists())->toBeTrue();
+});
+
+test('result generation lists every student with a missing judge evaluation', function () {
+    $owner = User::factory()->create();
+    $judge = User::factory()->create(['name' => 'الحكم المتأخر']);
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+    $committee = Committee::create([
+        'competition_id' => $competition->id, 'name' => 'لجنة تشخيص النواقص',
+        'branch_id' => $branch->id, 'exam_date' => now(), 'location' => 'Room',
+    ]);
+    CommitteeJudge::create(['committee_id' => $committee->id, 'judge_id' => $judge->id]);
+
+    foreach ([
+        ['name' => 'الطالب الأول غير المكتمل', 'phone' => '01000000031'],
+        ['name' => 'الطالب الثاني غير المكتمل', 'phone' => '01000000032'],
+    ] as $data) {
+        $student = Student::create([
+            'full_name' => $data['name'], 'birth_date' => now()->subYears(14)->toDateString(), 'gender' => 'Male',
+            'phone' => $data['phone'], 'parent_phone' => '01100000031', 'address' => 'Address', 'city' => 'Cairo', 'center_name' => 'Center',
+        ]);
+        $registration = Registration::create([
+            'competition_id' => $competition->id, 'branch_id' => $branch->id,
+            'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now(),
+        ]);
+        CommitteeStudent::create(['committee_id' => $committee->id, 'student_id' => $student->id, 'registration_id' => $registration->id]);
+    }
+
+    $response = $this->actingAs($owner)->post(route('results.generate'), [
+        'competition_id' => $competition->id,
+        'branch_id' => $branch->id,
+    ])->assertSessionHasErrors('branch_id');
+    $messages = $response->getSession()->get('errors')->getBag('default')->get('branch_id');
+
+    expect($messages)->toHaveCount(2)
+        ->and(implode(' ', $messages))
+        ->toContain('الطالب الأول غير المكتمل')
+        ->toContain('الطالب الثاني غير المكتمل')
+        ->toContain('الحكم المتأخر');
+});
+
+test('result generation explains when an approved registration has no committee assignment', function () {
+    $owner = User::factory()->create();
+    $student = workflowStudent();
+    $student->update(['full_name' => 'طالب بلا لجنة']);
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+    Registration::create([
+        'competition_id' => $competition->id, 'branch_id' => $branch->id,
+        'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now(),
+    ]);
+
+    $response = $this->actingAs($owner)->post(route('results.generate'), [
+        'competition_id' => $competition->id,
+        'branch_id' => $branch->id,
+    ])->assertSessionHasErrors('branch_id');
+
+    expect(implode(' ', $response->getSession()->get('errors')->getBag('default')->get('branch_id')))
+        ->toContain('طالب بلا لجنة')
+        ->toContain('لم يُسند إلى لجنة')
+        ->toContain('الإجراء المطلوب');
+});
+
+test('result generation explains when a level has no approved registrations', function () {
+    $owner = User::factory()->create();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+
+    $this->actingAs($owner)->post(route('results.generate'), [
+        'competition_id' => $competition->id,
+        'branch_id' => $branch->id,
+    ])->assertSessionHasErrors([
+        'branch_id' => 'لا توجد تسجيلات مقبولة مؤهلة لتوليد النتائج في هذا المستوى.',
+    ]);
+
+    expect(Result::query()->count())->toBe(0);
 });
 
 test('rejected committee assignments do not block results or receive generated results', function () {
@@ -1081,12 +1166,37 @@ test('result generation options include owned competitions with no existing resu
         ->assertViewHas('results', fn ($results) => $results->total() === 0);
 });
 
+test('result generation levels show approved registration counts and disable unavailable levels', function () {
+    $owner = User::factory()->create();
+    $competition = workflowCompetition($owner);
+    $eligibleBranch = workflowBranch($competition);
+    $unavailableBranch = CompetitionBranch::create([
+        'competition_id' => $competition->id, 'name' => 'Empty Branch', 'description' => null,
+        'memorization_amount' => '5 juz', 'min_age' => 10, 'max_age' => 18,
+        'total_score' => 100, 'passing_score' => 50,
+    ]);
+    $approvedStudent = workflowStudent();
+    $rejectedStudent = workflowStudent();
+    Registration::create(['competition_id' => $competition->id, 'branch_id' => $eligibleBranch->id, 'student_id' => $approvedStudent->id, 'status' => 'approved', 'registered_at' => now()]);
+    Registration::create(['competition_id' => $competition->id, 'branch_id' => $unavailableBranch->id, 'student_id' => $rejectedStudent->id, 'status' => 'rejected', 'registered_at' => now()]);
+
+    $this->actingAs($owner)->get(route('results.index'))
+        ->assertOk()
+        ->assertSee('Branch A (طالب مقبول)')
+        ->assertSee('Empty Branch (لا يوجد طلاب مقبولون)')
+        ->assertSee('data-approved-count="1"', false)
+        ->assertSee('data-approved-count="0" disabled', false);
+});
+
 test('generated results remain final when results are regenerated', function () {
     $owner = User::factory()->create();
     $student = workflowStudent();
     $competition = workflowCompetition($owner);
     $branch = workflowBranch($competition);
     $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
+    $committee = Committee::create(['competition_id' => $competition->id, 'name' => 'Final Results Committee', 'branch_id' => $branch->id, 'exam_date' => now(), 'location' => 'Room']);
+    CommitteeJudge::create(['committee_id' => $committee->id, 'judge_id' => $owner->id]);
+    CommitteeStudent::create(['committee_id' => $committee->id, 'student_id' => $student->id, 'registration_id' => $registration->id]);
     Evaluation::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'judge_id' => $owner->id, 'memorization_score' => 30, 'tajweed_score' => 25, 'performance_score' => 20, 'discipline_score' => 15, 'total_score' => 90, 'percentage' => 90, 'status' => 'submitted']);
 
     $this->actingAs($owner)->post(route('results.generate'), ['competition_id' => $competition->id, 'branch_id' => $branch->id])->assertRedirect();

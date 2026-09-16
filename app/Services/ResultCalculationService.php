@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Competition;
 use App\Models\CommitteeStudent;
 use App\Models\Evaluation;
+use App\Models\Registration;
 use App\Models\Result;
 use App\Services\CompetitionScoringRulesService;
 use Illuminate\Support\Collection;
@@ -20,18 +21,27 @@ class ResultCalculationService
         $branch = $competition->competitionBranches()->whereKey($branchId)->firstOrFail();
         $mode = data_get($competition->rules, 'multiple_judges', 'average');
         $mode = $mode === 'sum' ? 'sum' : 'average';
+        $registrations = $this->approvedRegistrations($competition, $branch->id);
+
+        if ($registrations->isEmpty()) {
+            throw ValidationException::withMessages([
+                'branch_id' => 'لا توجد تسجيلات مقبولة مؤهلة لتوليد النتائج في هذا المستوى.',
+            ]);
+        }
+
         $evaluations = $this->submittedEvaluations($competition, $branch->id);
-        $this->assertRequiredEvaluationsComplete($competition, $branch->id, $evaluations);
+        $this->assertRequiredEvaluationsComplete($registrations, $competition, $branch->id, $evaluations);
         $results = collect();
         $lockedIds = [];
 
-        foreach ($evaluations as $registrationId => $studentEvaluations) {
-            $existing = Result::query()->where('registration_id', $registrationId)->first();
+        foreach ($registrations as $registration) {
+            $existing = Result::query()->where('registration_id', $registration->id)->first();
             if ($existing !== null) {
                 $results->push($existing);
                 $lockedIds[] = $existing->id;
                 continue;
             }
+            $studentEvaluations = $evaluations->get($registration->id, collect());
             $values = $studentEvaluations->pluck('total_score')->map(fn ($value) => (float) $value);
             $finalScore = $mode === 'sum' ? $values->sum() : $values->avg();
             $maximumScore = $this->scoringRules->maximumForBranch($branch);
@@ -41,7 +51,7 @@ class ResultCalculationService
             $percentage = $maximumScore > 0 ? ($finalScore / $maximumScore) * 100 : 0;
             $first = $studentEvaluations->first();
             $results->push(Result::updateOrCreate(
-                ['registration_id' => $registrationId],
+                ['registration_id' => $registration->id],
                 [
                     'competition_id' => $competition->id,
                     'branch_id' => $branch->id,
@@ -81,7 +91,25 @@ class ResultCalculationService
     {
         $branch = $competition->competitionBranches()->whereKey($branchId)->firstOrFail();
 
-        $this->assertRequiredEvaluationsComplete($competition, $branch->id, $this->submittedEvaluations($competition, $branch->id));
+        $registrations = $this->approvedRegistrations($competition, $branch->id);
+
+        if ($registrations->isEmpty()) {
+            throw ValidationException::withMessages([
+                'branch_id' => 'لا توجد تسجيلات مقبولة مؤهلة لتوليد النتائج في هذا المستوى.',
+            ]);
+        }
+
+        $this->assertRequiredEvaluationsComplete($registrations, $competition, $branch->id, $this->submittedEvaluations($competition, $branch->id));
+    }
+
+    private function approvedRegistrations(Competition $competition, int $branchId): Collection
+    {
+        return Registration::query()
+            ->where('competition_id', $competition->id)
+            ->where('branch_id', $branchId)
+            ->where('status', 'approved')
+            ->with('student')
+            ->get();
     }
 
     private function submittedEvaluations(Competition $competition, int $branchId): Collection
@@ -97,7 +125,7 @@ class ResultCalculationService
             ->get()->groupBy('registration_id');
     }
 
-    private function assertRequiredEvaluationsComplete(Competition $competition, int $branchId, Collection $evaluations): void
+    private function assertRequiredEvaluationsComplete(Collection $registrations, Competition $competition, int $branchId, Collection $evaluations): void
     {
         $assignments = CommitteeStudent::query()
             ->whereHas('committee', fn ($query) => $query->where('competition_id', $competition->id)->where('branch_id', $branchId))
@@ -105,24 +133,61 @@ class ResultCalculationService
                 ->where('competition_id', $competition->id)
                 ->where('branch_id', $branchId)
                 ->where('status', 'approved'))
-            ->with('committee.committeeJudges:id,committee_id,judge_id')
+            ->with(['committee.committeeJudges.user', 'registration.student'])
             ->get()
             ->groupBy('registration_id');
 
         // Final results may only be created once every platform judge assigned
         // to that registration has submitted a valid evaluation. Existing
         // results are intentionally exempt so regeneration never alters them.
-        foreach ($assignments as $registrationId => $studentAssignments) {
+        $failures = [];
+
+        foreach ($registrations as $registration) {
+            $registrationId = $registration->id;
+
             if (Result::query()->where('registration_id', $registrationId)->exists()) {
                 continue;
             }
-            $requiredJudges = $studentAssignments->flatMap(fn ($assignment) => $assignment->committee->committeeJudges->pluck('judge_id'))->unique()->values();
+
+            $studentAssignments = $assignments->get($registrationId, collect());
+            $studentName = $registration->student?->full_name ?? "رقم التسجيل {$registrationId}";
+
+            if ($studentAssignments->isEmpty()) {
+                $failures[] = "لا يمكن توليد نتيجة الطالب «{$studentName}»: لم يُسند إلى لجنة في هذا المستوى. الإجراء المطلوب: أسند الطالب إلى لجنة مناسبة ثم أرسل تقييم الحكام.";
+
+                continue;
+            }
+
+            $judgeAssignments = $studentAssignments
+                ->flatMap(fn ($assignment) => $assignment->committee->committeeJudges)
+                ->unique('judge_id')
+                ->values();
+            $requiredJudges = $judgeAssignments->pluck('judge_id')->values();
             $submittedJudges = collect($evaluations->get($registrationId, collect()))
                 ->filter(fn (Evaluation $evaluation) => $requiredJudges->contains($evaluation->judge_id))
-                ->pluck('judge_id')->unique();
-            if ($requiredJudges->isEmpty() || $submittedJudges->count() !== $requiredJudges->count()) {
-                throw ValidationException::withMessages(['branch_id' => 'لم تكتمل تقييمات جميع الحكام لهذا الطالب بعد.']);
+                ->pluck('judge_id')->unique()->values();
+            if ($requiredJudges->isEmpty()) {
+                $failures[] = "لا يمكن توليد نتيجة الطالب «{$studentName}»: لا يوجد حكم مرتبط بحساب في اللجنة المسندة إليه. الإجراء المطلوب: أضف حكمًا مرتبطًا بحساب إلى اللجنة ثم أرسل تقييمه.";
+
+                continue;
             }
+
+            $missingJudgeIds = $requiredJudges->diff($submittedJudges)->values();
+            if ($missingJudgeIds->isEmpty()) {
+                continue;
+            }
+
+            $missingJudges = $judgeAssignments
+                ->whereIn('judge_id', $missingJudgeIds)
+                ->map(fn ($judge) => $judge->user?->name ?? "الحكم رقم {$judge->judge_id}")
+                ->unique()
+                ->values()
+                ->implode('، ');
+            $failures[] = "لا يمكن توليد نتيجة الطالب «{$studentName}»: لم يرسل {$missingJudges} تقييمه بعد. الإجراء المطلوب: اطلب من الحكم إكمال وإرسال التقييم من اللجنة المسندة.";
+        }
+
+        if ($failures !== []) {
+            throw ValidationException::withMessages(['branch_id' => $failures]);
         }
     }
 }
