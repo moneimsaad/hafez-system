@@ -8,6 +8,10 @@ deployment/shared-hosting/*
 !deployment/shared-hosting/prepare-package.ps1
 !deployment/shared-hosting/root.htaccess
 docs/*
+!docs/FINAL_CLEAN_LAUNCH_ACCEPTANCE_REPORT.md
+!docs/PROJECT_CURRENT_STATE_AND_COMPLETION_AUDIT.md
+!docs/HOSTINGER_DEPLOYMENT_GUIDE.md
+!docs/PRODUCTION_BOOTSTRAP_AND_CONTENT_IMPORT.md
 .env
 .env.backup
 .env.production
