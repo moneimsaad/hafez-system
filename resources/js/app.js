@@ -22,11 +22,33 @@ const certificateFitProperties = [
 
 function resetCertificateFit(sheet) {
     sheet.classList.remove('certificate-sheet--content-fit');
+    sheet.querySelector('.certificate-sheet__meta')?.style.removeProperty('--certificate-footer-lift');
     sheet.querySelectorAll('.certificate-sheet__body-content > *').forEach((element) => {
         certificateFitProperties.forEach((property) => {
             element.style.removeProperty(`--certificate-fit-${property.replaceAll('-', '-')}`);
         });
     });
+}
+
+function fitCertificateFooter(sheet) {
+    const footer = sheet.querySelector('.certificate-sheet__meta');
+    if (!footer) return;
+
+    footer.style.removeProperty('--certificate-footer-lift');
+
+    const sheetBounds = sheet.getBoundingClientRect();
+    const footerItems = [...footer.querySelectorAll('img, p, small, strong')]
+        .filter((element) => element.getClientRects().length > 0);
+    if (footerItems.length === 0) return;
+
+    const frame = getComputedStyle(sheet, '::before');
+    const insetBottom = parseFloat(frame.bottom) || 0;
+    const borderBottom = parseFloat(frame.borderBottomWidth) || 0;
+    const safeBottom = sheetBounds.bottom - insetBottom - borderBottom - 8;
+    const contentBottom = Math.max(...footerItems.map((element) => element.getBoundingClientRect().bottom));
+    const requiredLift = Math.max(0, contentBottom - safeBottom);
+
+    if (requiredLift > 0) footer.style.setProperty('--certificate-footer-lift', `${requiredLift.toFixed(2)}px`);
 }
 
 function fitCertificateContent(sheet) {
@@ -36,6 +58,7 @@ function fitCertificateContent(sheet) {
     if (!body || !content || !footer) return false;
 
     resetCertificateFit(sheet);
+    fitCertificateFooter(sheet);
 
     const textBlocks = [...content.children];
     const baseStyles = textBlocks.map((element) => {

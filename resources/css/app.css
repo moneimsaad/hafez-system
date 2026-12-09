@@ -5083,7 +5083,7 @@ a:hover {
 .certificate-sheet__meta {
     position: absolute;
     right: clamp(2rem, 6vw, 6.5rem);
-    bottom: clamp(1.75rem, 3vw, 3.4rem);
+    bottom: calc(clamp(2.25rem, 4vw, 4.1rem) + var(--certificate-footer-lift, 0px));
     left: clamp(2rem, 6vw, 6.5rem);
     display: grid;
     grid-template-columns: 1fr 1.25fr 1fr;
@@ -5228,7 +5228,7 @@ a:hover {
 
     .certificate-sheet__meta {
         right: 1.35rem;
-        bottom: 1.35rem;
+        bottom: calc(1.8rem + var(--certificate-footer-lift, 0px));
         left: 1.35rem;
         grid-template-columns: 1fr 1fr;
     }
@@ -6762,7 +6762,7 @@ body {
 
 
 /* Renderer-safe current platform lockup and balanced shared content zone. */
-.certificate-sheet__brand { display:block; }
+.certificate-sheet__brand { display:block; box-sizing:border-box; padding-inline:12px; }
 .certificate-sheet__brand-ar { width:50%; text-align:right; }
 .certificate-sheet__brand-lockup { display:block; width:160px; height:auto; object-fit:contain; }
 .certificate-sheet__body { display:table; width:100%; max-width:740px; height:82mm; margin:1.5rem auto 0; table-layout:fixed; }
@@ -6838,7 +6838,7 @@ body {
     .certificate-sheet__competition { margin:2mm 0 1mm; font-size:15pt; line-height:1.45; }
     .certificate-sheet__level { font-size:10pt; line-height:1.45; }
     .certificate-sheet__achievement { margin:3mm 0 0; padding:1mm 4mm; font-size:10pt; line-height:1.6; }
-    .certificate-sheet__meta { display:block; right:18mm; bottom:9mm; left:18mm; height:25mm; padding-top:2mm; }
+    .certificate-sheet__meta { display:block; right:18mm; bottom:calc(17mm + var(--certificate-footer-lift, 0px)); left:18mm; height:25mm; padding-top:2mm; }
     .certificate-sheet__meta > table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; }
     .certificate-sheet__meta small { margin-bottom:1mm; font-size:7.5pt; }
     .certificate-sheet__meta strong { font-size:9pt; }
@@ -6906,7 +6906,7 @@ body {
 .certificate-sheet--print-measuring .certificate-sheet__competition { margin:2mm 0 1mm; font-size:15pt; line-height:1.45; }
 .certificate-sheet--print-measuring .certificate-sheet__level { font-size:10pt; line-height:1.45; }
 .certificate-sheet--print-measuring .certificate-sheet__achievement { margin:3mm 0 0; padding:1mm 4mm; font-size:10pt; line-height:1.6; }
-.certificate-sheet--print-measuring .certificate-sheet__meta { display:block; right:18mm; bottom:9mm; left:18mm; height:25mm; padding-top:2mm; }
+.certificate-sheet--print-measuring .certificate-sheet__meta { display:block; right:18mm; bottom:calc(17mm + var(--certificate-footer-lift, 0px)); left:18mm; height:25mm; padding-top:2mm; }
 .certificate-sheet--print-measuring .certificate-sheet__meta > table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; }
 .certificate-sheet--print-measuring .certificate-sheet__meta small { margin-bottom:1mm; font-size:7.5pt; }
 .certificate-sheet--print-measuring .certificate-sheet__meta strong { font-size:9pt; }
