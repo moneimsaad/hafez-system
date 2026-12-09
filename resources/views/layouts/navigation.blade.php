@@ -3,7 +3,8 @@
         <div class="d-flex align-items-center gap-3">
             <button class="btn hafez-mobile-menu-button d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="فتح القائمة">القائمة</button>
             <a class="d-flex align-items-center gap-2 hafez-topbar-brand" href="{{ Route::has('dashboard') ? route('dashboard') : url('/') }}">
-                <span>{{ app(\App\Services\PlatformSettingsService::class)->get('platform.name', 'Hafez System') }}<small>إدارة مسابقات حفظ القرآن</small></span>
+                <img class="hafez-topbar-brand__mark" src="{{ asset('brand/hafez-community-mark-256.png') }}" alt="" width="42" height="42">
+                <span>سيستم حافظ<small>إدارة مسابقات حفظ القرآن</small></span>
             </a>
         </div>
         @auth

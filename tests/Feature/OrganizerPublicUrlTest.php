@@ -2,9 +2,28 @@
 
 use App\Mail\OtpCodeMail;
 use App\Models\Competition;
+use App\Models\CompetitionBranch;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+
+function publicUrlFixtureCompetition(User $owner): Competition
+{
+    return Competition::create([
+        'title' => 'Approved Competition', 'registration_start_date' => now()->subDay(),
+        'registration_end_date' => now()->addDay(), 'exam_start_date' => now()->addDays(2),
+        'exam_end_date' => now()->addDays(3), 'location' => 'Main Center',
+        'status' => 'Open for Registration', 'created_by' => $owner->id,
+    ]);
+}
+
+function publicUrlFixtureBranch(Competition $competition): CompetitionBranch
+{
+    return CompetitionBranch::create([
+        'competition_id' => $competition->id, 'name' => 'Branch A', 'memorization_amount' => '10 juz',
+        'min_age' => 10, 'max_age' => 18, 'total_score' => 100, 'passing_score' => 50,
+    ]);
+}
 
 test('organizer registration normalizes username and activates after OTP verification', function () {
     Mail::fake();
@@ -77,7 +96,7 @@ test('inactive organizer cannot login until activated', function () {
     $this->post(route('login'), ['email' => $user->email, 'password' => 'password'])->assertRedirect(route('dashboard', absolute: false));
 });
 
-test('platform admin created active users can access the dashboard immediately', function () {
+test('platform admin created active users must verify email before accessing the dashboard', function () {
     $admin = User::factory()->create(['role' => 'Platform Admin', 'status' => 'active']);
 
     $this->actingAs($admin)->post(route('users.store'), [
@@ -87,14 +106,14 @@ test('platform admin created active users can access the dashboard immediately',
     ])->assertRedirect();
 
     $user = User::where('email', 'managed@example.com')->firstOrFail();
-    expect($user->email_verified_at)->not->toBeNull();
+    expect($user->email_verified_at)->toBeNull();
     $this->post(route('logout'));
     $this->post(route('login'), ['email' => $user->email, 'password' => 'password'])
-        ->assertRedirect(route('dashboard', absolute: false));
-    $this->get(route('dashboard'))->assertOk();
+        ->assertRedirect(route('verification.notice', absolute: false));
+    $this->get(route('dashboard'))->assertRedirect(route('verification.notice', absolute: false));
 });
 
-test('platform admin activation verifies organizer and unlocks dashboard', function () {
+test('platform admin activation does not verify organizer email', function () {
     $admin = User::factory()->create(['role' => 'Platform Admin', 'status' => 'active']);
     $organizer = User::factory()->create([
         'role' => 'User', 'status' => 'inactive', 'email_verified_at' => null,
@@ -106,8 +125,9 @@ test('platform admin activation verifies organizer and unlocks dashboard', funct
         'role' => 'User', 'status' => 'active', 'password' => '', 'password_confirmation' => '',
     ])->assertRedirect();
     $organizer->refresh();
-    expect($organizer->email_verified_at)->not->toBeNull();
-    $this->actingAs($organizer)->get(route('dashboard'))->assertOk()->assertSee('إنشاء أول مسابقة');
+    expect($organizer->email_verified_at)->toBeNull();
+    $this->flushSession();
+    $this->actingAs($organizer)->get(route('dashboard'))->assertRedirect(route('verification.notice', absolute: false));
 });
 
 test('competition numbers are sequential per owner and resolve canonical public URL', function () {
@@ -121,7 +141,7 @@ test('competition numbers are sequential per owner and resolve canonical public 
     $payload['title'] = 'Public Competition 2';
     $this->actingAs($owner)->post(route('competitions.store'), $payload)->assertRedirect();
     $competition = Competition::firstOrFail();
-    workflowBranch($competition);
+    publicUrlFixtureBranch($competition);
     expect($competition->competition_number)->toBe(1);
     expect(Competition::query()->where('created_by', $owner->id)->orderBy('competition_number')->pluck('competition_number')->all())->toBe([1, 2]);
     // Newly created competitions remain private until explicitly published.
@@ -131,17 +151,17 @@ test('competition numbers are sequential per owner and resolve canonical public 
 
 test('canonical public URLs keep complete competitions visible after registration closes', function () {
     $owner = User::factory()->create(['username' => 'canonical-owner', 'status' => 'active']);
-    $competition = workflowCompetition($owner);
+    $competition = publicUrlFixtureCompetition($owner);
     $competition->update(['competition_number' => 1]);
-    workflowBranch($competition);
+    publicUrlFixtureBranch($competition);
 
     $this->get(route('competitions.public-register-canonical', ['canonical-owner', 1]))->assertOk();
 
     $competition->update(['status' => 'Closed']);
     $this->get(route('competitions.public-register-canonical', ['canonical-owner', 1]))
         ->assertOk()
-        ->assertSee('تم إغلاق التسجيل')
-        ->assertSee('مغلق');
+        ->assertSee('التسجيل غير متاح حالياً')
+        ->assertSee('التسجيل مغلق إدارياً');
 
     $competition->update([
         'status' => 'Open for Registration',
@@ -150,8 +170,27 @@ test('canonical public URLs keep complete competitions visible after registratio
     ]);
     $this->get(route('competitions.public-register-canonical', ['canonical-owner', 1]))
         ->assertOk()
-        ->assertSee('تم إغلاق التسجيل')
-        ->assertSee('انتهى التسجيل');
+        ->assertSee('التسجيل غير متاح حالياً')
+        ->assertSee('انتهت فترة التسجيل');
+});
+
+test('public registration page reports a scheduled opening time instead of claiming the period ended', function () {
+    $owner = User::factory()->create(['username' => 'scheduled-owner', 'status' => 'active']);
+    $competition = publicUrlFixtureCompetition($owner);
+    $competition->update([
+        'competition_number' => 1,
+        'registration_start_date' => now()->addDay()->startOfMinute(),
+        'registration_end_date' => now()->addDays(3),
+        'exam_start_date' => now()->addDays(4),
+        'exam_end_date' => now()->addDays(5),
+    ]);
+    publicUrlFixtureBranch($competition);
+
+    $this->get(route('competitions.public-register-canonical', ['scheduled-owner', 1]))
+        ->assertOk()
+        ->assertSee('يفتح التسجيل قريباً')
+        ->assertSee($competition->fresh()->registration_start_date->format('Y-m-d'))
+        ->assertDontSee('انتهت فترة التسجيل في هذه المسابقة');
 });
 
 test('competition numbering is isolated per owner and numeric URLs remain a fallback without username', function () {
@@ -166,7 +205,7 @@ test('competition numbering is isolated per owner and numeric URLs remain a fall
     $this->actingAs($ownerB)->post(route('competitions.store'), $payload)->assertRedirect();
     $competitionA = Competition::query()->where('created_by', $ownerA->id)->firstOrFail();
     $competitionB = Competition::query()->where('created_by', $ownerB->id)->firstOrFail();
-    workflowBranch($competitionA);
+    publicUrlFixtureBranch($competitionA);
     expect($competitionA->competition_number)->toBe(1)
         ->and($competitionB->competition_number)->toBe(1);
     $this->get(route('competitions.public-register', $competitionA))->assertNotFound();
@@ -174,14 +213,14 @@ test('competition numbering is isolated per owner and numeric URLs remain a fall
 
 test('legacy numeric registration URLs keep complete closed competitions visible', function () {
     $owner = User::factory()->create(['username' => null]);
-    $competition = workflowCompetition($owner);
+    $competition = publicUrlFixtureCompetition($owner);
     $competition->update(['status' => 'Closed']);
-    workflowBranch($competition);
+    publicUrlFixtureBranch($competition);
 
     $this->get(route('competitions.public-register', $competition))
         ->assertOk()
-        ->assertSee('تم إغلاق التسجيل')
-        ->assertSee('مغلق');
+        ->assertSee('التسجيل غير متاح حالياً')
+        ->assertSee('التسجيل مغلق إدارياً');
 });
 
 test('competition details guides setup and preserves branch context safely', function () {
@@ -193,7 +232,7 @@ test('competition details guides setup and preserves branch context safely', fun
         'created_by' => $owner->id, 'competition_number' => 1,
     ]);
     $this->actingAs($owner)->get(route('competitions.show', $competition))
-        ->assertOk()->assertSee('أضف مستويات المسابقة للبدء')->assertSee('competition_id='.$competition->id, false);
+        ->assertOk()->assertSee('إضافة مستوى')->assertSee('competition_id='.$competition->id, false);
 
     $other = User::factory()->create();
     $foreign = Competition::create([

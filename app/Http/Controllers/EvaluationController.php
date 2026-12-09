@@ -2,25 +2,24 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreEvaluationRequest;
-use App\Http\Requests\StoreBulkEvaluationRequest;
 use App\Http\Requests\StoreAutosaveEvaluationRequest;
+use App\Http\Requests\StoreBulkEvaluationRequest;
+use App\Http\Requests\StoreEvaluationRequest;
+use App\Models\Committee;
 use App\Models\CommitteeStudent;
 use App\Models\Competition;
 use App\Models\CompetitionBranch;
-use App\Models\Committee;
 use App\Models\Evaluation;
-use App\Models\Student;
 use App\Models\Registration;
 use App\Models\User;
-use App\Services\EvaluationScoreService;
 use App\Services\AuditLogService;
-use App\Services\CompetitionScoringRulesService;
 use App\Services\CompetitionLifecycleService;
+use App\Services\CompetitionScoringRulesService;
+use App\Services\EvaluationScoreService;
+use App\Services\EvaluationWriteService;
 use App\Services\ResultCalculationService;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class EvaluationController extends Controller
@@ -48,7 +47,7 @@ class EvaluationController extends Controller
         }
 
         $query = (clone $authorizedQuery)
-            ->with(['competition', 'competitionBranch', 'student', 'judge', 'registration.committeeStudents.committee'])
+            ->with(['competition', 'competitionBranch', 'student', 'judge', 'registration.committeeStudents.committee', 'registration.result'])
             ->latest();
 
         $query->when(request('competition_id'), fn ($q, $id) => $q->where('competition_id', $id));
@@ -104,6 +103,7 @@ class EvaluationController extends Controller
         }
         $editableCommitteeIds = $evaluations->getCollection()
             ->filter(fn (Evaluation $evaluation) => (int) $evaluation->judge_id === (int) auth()->id()
+                && $evaluation->registration?->result === null
                 && $lifecycle->state($evaluation->competition) === CompetitionLifecycleService::EVALUATION)
             ->mapWithKeys(function (Evaluation $evaluation): array {
                 $committeeIds = $evaluation->registration?->committeeStudents
@@ -154,6 +154,7 @@ class EvaluationController extends Controller
             ->pluck('registration_id');
         $assignments = $assignments->reject(fn ($assignment) => $evaluatedRegistrationIds->contains($assignment->registration_id));
         $branches = CompetitionBranch::query()->when(auth()->user()->role === 'User', fn ($q) => $q->whereHas('competition', fn ($c) => $c->where('created_by', auth()->id())))->orderBy('name')->get();
+
         return view('evaluation.create', ['assignments' => $assignments, 'branches' => $branches, 'evaluator' => User::findOrFail(auth()->id())]);
     }
 
@@ -181,13 +182,14 @@ class EvaluationController extends Controller
         $data += $scoreService->calculate(collect($snapshot)->pluck('score')->all(), $scoringRules->maximumForBranch($branch));
         $data['scores'] = $snapshot;
         try {
-            $evaluation = Evaluation::create($data);
+            $evaluation = app(EvaluationWriteService::class)->write((int) $data['competition_id'], [(int) $data['registration_id']], fn () => Evaluation::create($data));
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages([
                 'registration_id' => 'تم تسجيل تقييم لهذا الطالب بواسطة الحكم نفسه من قبل.',
             ]);
         }
         $audit->record($request->user()->id, 'submitted', $evaluation, null, null, $evaluation->only(['competition_id', 'branch_id', 'student_id', 'registration_id', 'total_score', 'percentage', 'status']));
+
         return redirect()->route('evaluations.show', $evaluation)->with('status', 'تم إرسال التقييم بنجاح.');
     }
 
@@ -196,7 +198,7 @@ class EvaluationController extends Controller
         abort_unless($this->canEnterCommittee($committee), 403);
         $lifecycle->assertAllowsEvaluation($committee->competition()->firstOrFail());
         $committee->load(['competition', 'competitionBranch']);
-        $query = CommitteeStudent::query()->with(['student', 'registration'])
+        $query = CommitteeStudent::query()->with(['student', 'registration.result'])
             ->where('committee_id', $committee->id)
             ->whereHas('registration', fn ($q) => $q->where('competition_id', $committee->competition_id)->where('branch_id', $committee->branch_id)->where('status', 'approved'));
         if ($search = request('search')) {
@@ -215,6 +217,7 @@ class EvaluationController extends Controller
         $completed = Evaluation::query()->where('judge_id', auth()->id())->whereIn('registration_id', (clone $query)->select('registration_id'))->count();
         $rows = $query->orderBy('id')->paginate(50)->withQueryString();
         $evaluations = Evaluation::query()->where('judge_id', auth()->id())->whereIn('registration_id', $rows->pluck('registration_id'))->get()->keyBy('registration_id');
+
         return view('evaluation.bulk', ['committee' => $committee, 'rows' => $rows, 'evaluations' => $evaluations, 'criteria' => app(CompetitionScoringRulesService::class)->criteriaForBranch($committee->competitionBranch), 'summary' => ['total' => $total, 'completed' => $completed, 'remaining' => max(0, $total - $completed)]]);
     }
 
@@ -225,11 +228,23 @@ class EvaluationController extends Controller
         $criteria = $scoringRules->criteriaForBranch($committee->competitionBranch);
         $maximum = $scoringRules->maximumForBranch($committee->competitionBranch);
         $saved = 0;
-        DB::transaction(function () use ($request, $committee, $criteria, $maximum, $scoreService, &$saved): void {
+        $registrationIds = collect($request->validated('rows', []))->filter(fn ($row) => collect($row['scores'] ?? [])->contains(fn ($score) => is_array($score) && ($score['score'] ?? '') !== ''))->pluck('registration_id')->all();
+        if ($registrationIds === []) {
+            $page = $request->integer('page', 1);
+            $target = $request->boolean('save_and_next')
+                ? route('evaluations.index')
+                : route('committees.evaluations.bulk', [$committee, 'page' => $page]);
+
+            return redirect($target)->with('warning', 'لم يتم إدخال أي درجات، لذلك لم يُحفظ أي تقييم. أدخل درجات المعايير المطلوبة ثم حاول مرة أخرى.');
+        }
+
+        app(EvaluationWriteService::class)->write((int) $committee->competition_id, $registrationIds, function () use ($request, $committee, $criteria, $maximum, $scoreService, &$saved): void {
             foreach ($request->validated('rows', []) as $row) {
                 $rawScores = $row['scores'] ?? [];
                 $values = collect($rawScores)->map(fn ($score) => is_array($score) ? ($score['score'] ?? null) : null);
-                if ($values->filter(fn ($value) => $value !== null && $value !== '')->isEmpty()) continue;
+                if ($values->filter(fn ($value) => $value !== null && $value !== '')->isEmpty()) {
+                    continue;
+                }
                 $scores = $values->map(fn ($value) => (float) $value)->values();
                 $registration = Registration::with('student')->findOrFail($row['registration_id']);
                 $snapshot = collect($criteria)->values()->map(fn (array $criterion, int $index) => ['name' => $criterion['name'], 'score' => (float) data_get($rawScores, "$index.score"), 'max_score' => (float) $criterion['max_score']])->all();
@@ -246,6 +261,7 @@ class EvaluationController extends Controller
         }
 
         $page = $request->integer('page', 1);
+
         return redirect()->route('committees.evaluations.bulk', [$committee, 'page' => $page])->with('status', "تم حفظ {$saved} تقييماً بنجاح.");
     }
 
@@ -268,14 +284,18 @@ class EvaluationController extends Controller
             'discipline_score' => data_get($legacy->get('الانضباط'), 'score', 0), 'scores' => $snapshot,
             'status' => 'submitted', 'notes' => $request->validated('notes'),
         ] + $scoreService->calculate(collect($snapshot)->pluck('score')->all(), $scoringRules->maximumForBranch($committee->competitionBranch));
-        $evaluation = Evaluation::updateOrCreate(['registration_id' => $registration->id, 'judge_id' => $request->user()->id], $data);
+        $evaluation = app(EvaluationWriteService::class)->write((int) $committee->competition_id, [$registration->id], fn () => Evaluation::updateOrCreate(['registration_id' => $registration->id, 'judge_id' => $request->user()->id], $data));
         $audit->record($request->user()->id, 'autosaved', $evaluation, null, null, $evaluation->only(['competition_id', 'branch_id', 'student_id', 'registration_id', 'total_score', 'percentage', 'status']));
+
         return response()->json(['message' => 'تم الحفظ', 'evaluation_id' => $evaluation->id, 'scores' => $snapshot]);
     }
 
     private function canEnterCommittee(Committee $committee): bool
     {
-        if (auth()->user()->role === 'Platform Admin') return true;
+        if (auth()->user()->role === 'Platform Admin') {
+            return true;
+        }
+
         return $committee->competition?->created_by === auth()->id() || $committee->committeeJudges()->where('judge_id', auth()->id())->exists();
     }
 
@@ -286,6 +306,7 @@ class EvaluationController extends Controller
         $evaluation->load('registration.committeeStudents.committee');
         $committee = $evaluation->registration?->committeeStudents
             ->firstWhere('student_id', $evaluation->student_id)?->committee;
+
         return view('evaluation.show', compact('evaluation', 'committee'));
     }
 }

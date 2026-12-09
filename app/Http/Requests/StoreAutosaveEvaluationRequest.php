@@ -10,7 +10,10 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreAutosaveEvaluationRequest extends FormRequest
 {
-    public function authorize(): bool { return $this->user() !== null; }
+    public function authorize(): bool
+    {
+        return $this->user() !== null;
+    }
 
     public function rules(): array
     {
@@ -27,7 +30,13 @@ class StoreAutosaveEvaluationRequest extends FormRequest
         $validator->after(function ($validator): void {
             $committee = $this->route('committee');
             $registration = Registration::query()->find($this->integer('registration_id'));
-            if (! $committee instanceof Committee || ! $registration) return;
+            if (! $committee instanceof Committee || ! $registration) {
+                return;
+            }
+
+            if ($registration->result()->exists()) {
+                $validator->errors()->add('registration_id', 'لا يمكن تعديل التقييم بعد توليد النتيجة النهائية للطالب.');
+            }
 
             if ($registration->competition_id !== $committee->competition_id
                 || $registration->branch_id !== $committee->branch_id

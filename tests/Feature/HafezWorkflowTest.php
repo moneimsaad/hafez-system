@@ -9,15 +9,19 @@ use App\Models\Competition;
 use App\Models\CompetitionBranch;
 use App\Models\CompetitionLevel;
 use App\Models\CompetitionLevelAssignment;
-use App\Services\CompetitionLevelLifecycleService;
 use App\Models\Evaluation;
 use App\Models\Registration;
 use App\Models\Result;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\CompetitionLevelLifecycleService;
+use App\Services\PlatformSettingsService;
+use App\Services\ResultCalculationService;
+use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
-use Carbon\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 function workflowCompetition(User $owner): Competition
 {
@@ -56,7 +60,6 @@ test('competition display status follows readiness and timeline', function () {
     // Timeline labels remain available for legacy competitions while new
     // competitions use the explicit lifecycle state until transitioned.
     $competition->update(['status' => 'Open for Registration']);
-
     $competition->update(['registration_start_date' => $now->copy()->subHour(), 'registration_end_date' => $now->copy()->addHour()]);
     expect($competition->fresh()->display_status)->toBe('مفتوح للتسجيل');
     $competition->update(['registration_end_date' => $now->copy()->subHour(), 'exam_start_date' => $now->copy()->addHour()]);
@@ -105,10 +108,9 @@ test('closed public registration remains visible while blocking submissions', fu
     expect($competition->fresh()->display_status)->toBe('مغلق');
     $this->get(route('competitions.public-register', $competition))
         ->assertOk()
-        ->assertSee('تم إغلاق التسجيل')
-        ->assertSee('انتهت فترة التسجيل في هذه المسابقة ولا يمكن إرسال طلبات جديدة حالياً.')
-        ->assertSee('الحالة الحالية:')
-        ->assertSee('مغلق')
+        ->assertSee('التسجيل مغلق إدارياً')
+        ->assertSee('أغلق المنظم التسجيل لهذه المسابقة.')
+        ->assertSee('حالة التسجيل:')
         ->assertSee($competition->title)
         ->assertSee($branch->name)
         ->assertSee('التسجيل غير متاح حالياً')
@@ -131,8 +133,8 @@ test('closed public registration remains visible while blocking submissions', fu
     expect($competition->fresh()->display_status)->toBe('موقوفة');
     $this->get(route('competitions.public-register', $competition))
         ->assertOk()
-        ->assertSee('تم إغلاق التسجيل')
-        ->assertSee('موقوفة');
+        ->assertSee('المسابقة موقوفة')
+        ->assertSee('أوقف المنظم هذه المسابقة مؤقتاً.');
 });
 
 test('registration page remains visible after the registration window ends', function () {
@@ -147,8 +149,8 @@ test('registration page remains visible after the registration window ends', fun
 
     $this->get(route('competitions.public-register-canonical', [$owner->username, $competition->competition_number]))
         ->assertOk()
-        ->assertSee('تم إغلاق التسجيل')
-        ->assertSee('انتهى التسجيل')
+        ->assertSee('انتهت فترة التسجيل')
+        ->assertSee('انتهت فترة التسجيل في هذه المسابقة.')
         ->assertSee($competition->title)
         ->assertSee($branch->name)
         ->assertSee('التسجيل غير متاح حالياً');
@@ -180,7 +182,7 @@ test('authorized users can create and update competitions while foreign users ar
     ])->assertRedirect();
     $competition = Competition::firstOrFail();
     $this->actingAs($owner)->get(route('competitions.show', $competition))
-        ->assertOk()->assertSee('إضافة مستوى لهذه المسابقة');
+        ->assertOk()->assertSee('إضافة مستوى')->assertSee(route('competitions.levels.add-existing', $competition), false);
     $this->actingAs($owner)->put(route('competitions.update', $competition), [
         'title' => 'Updated', 'registration_start_date' => now()->toDateString(),
         'registration_end_date' => now()->addDay()->toDateString(), 'exam_start_date' => now()->addDays(2)->toDateString(),
@@ -222,7 +224,9 @@ test('organizers see only reusable levels they can attach and cannot duplicate a
     $this->post(route('competitions.levels.store-existing', $competition), $payload)->assertRedirect();
     expect(CompetitionBranch::where('competition_id', $competition->id)->count())->toBe(1);
     $this->get(route('competitions.levels.add-existing', $competition))
-        ->assertOk()->assertDontSee($systemLevel->name)->assertDontSee($privateLevel->name);
+        ->assertOk()->assertSee($systemLevel->name)->assertSee('مرتبط بالفعل')
+        ->assertSee('value="'.$systemLevel->id.'"', false)
+        ->assertDontSee($privateLevel->name);
     $this->from(route('competitions.levels.add-existing', $competition))
         ->post(route('competitions.levels.store-existing', $competition), $payload)->assertSessionHasErrors('competition_level_id');
     $payload['competition_level_id'] = $privateLevel->id;
@@ -281,7 +285,7 @@ test('assignment identity cannot be changed while a compatibility branch exists'
     ]);
 
     expect(fn () => $assignment->update(['competition_level_id' => $otherLevel->id]))
-        ->toThrow(\LogicException::class);
+        ->toThrow(LogicException::class);
 });
 
 test('used levels are archived instead of deleted and cannot change identity', function () {
@@ -306,7 +310,7 @@ test('used levels are archived instead of deleted and cannot change identity', f
         ->and(CompetitionBranch::find($branchId))->not->toBeNull();
 
     expect(fn () => $level->update(['name' => 'اسم جديد']))
-        ->toThrow(\LogicException::class);
+        ->toThrow(LogicException::class);
 });
 
 test('archived levels are excluded from attachable reusable levels and can be restored by admin', function () {
@@ -347,7 +351,9 @@ test('used reusable levels are archived through the canonical lifecycle and reta
 });
 
 test('public registration enforces age and duplicate prevention', function () {
-    $owner = User::factory()->create(); $competition = workflowCompetition($owner); $branch = workflowBranch($competition);
+    $owner = User::factory()->create();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
     $payload = ['competition_id' => $competition->id, 'branch_id' => $branch->id, 'full_name' => 'Public Test Student',
         'national_id' => null, 'birth_date' => now()->subYears(14)->toDateString(), 'gender' => 'Male',
         'phone' => '01011111111', 'parent_phone' => '01111111111', 'address' => 'A', 'city' => 'Cairo', 'center_name' => 'Center'];
@@ -479,6 +485,7 @@ test('registration list filters remain owner-scoped and preserve pagination', fu
     $response->assertOk()
         ->assertViewHas('registrations', function ($registrations) use ($registration) {
             $nextPageUrl = $registrations->url(2);
+
             return $registrations->total() === 1
                 && $registrations->first()->id === $registration->id
                 && str_contains($nextPageUrl, 'competition_id=')
@@ -501,6 +508,37 @@ test('validation errors are displayed in Arabic', function () {
     expect($response->getSession()->get('errors')->first('full_name'))->toBe('حقل الاسم بالكامل مطلوب.');
 
     $this->get(route('registrations.create'))->assertOk();
+});
+
+test('public registration renders all field errors beside fields and retains submitted values', function () {
+    $owner = User::factory()->create();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+    $url = route('competitions.public-register', $competition);
+    $payload = [
+        'competition_id' => $competition->id,
+        'branch_id' => $branch->id,
+        'full_name' => 'اسم متسابق تجريبي',
+        'birth_date' => now()->addDay()->toDateString(),
+        'gender' => 'invalid',
+        'phone' => '123',
+        'parent_phone' => '456',
+        'email' => 'invalid-email',
+        'center_name' => 'مركز تجريبي محفوظ',
+    ];
+
+    $this->from($url)->post(route('registrations.store'), $payload)
+        ->assertRedirect($url)
+        ->assertSessionHasErrors(['birth_date', 'gender', 'phone', 'parent_phone', 'email']);
+
+    $this->get($url)
+        ->assertOk()
+        ->assertSee('data-focus-first-invalid', false)
+        ->assertSee('aria-invalid="true"', false)
+        ->assertSee('يرجى إدخال بريد إلكتروني صحيح.')
+        ->assertSee('اسم متسابق تجريبي')
+        ->assertSee('مركز تجريبي محفوظ')
+        ->assertDontSee('تظهر تفاصيل الأخطاء بجوار الحقول المرتبطة.');
 });
 
 test('each open competition has a public registration page with the competition preselected', function () {
@@ -570,13 +608,16 @@ test('platform admin can update platform settings and users cannot', function ()
 });
 
 test('committee creation keeps student assignment working while platform judge linking is unavailable', function () {
-    $owner = User::factory()->create(); $judge = User::factory()->create();
-    $competition = workflowCompetition($owner); $branch = workflowBranch($competition); $student = workflowStudent();
+    $owner = User::factory()->create();
+    $judge = User::factory()->create();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+    $student = workflowStudent();
     $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
     $this->actingAs($owner)->post(route('committees.store'), ['competition_id' => $competition->id, 'name' => 'Committee', 'branch_id' => $branch->id, 'exam_date' => now()->addDay()->toDateTimeString(), 'location' => 'Room'])->assertRedirect();
     $committee = Committee::firstOrFail();
     $this->actingAs($owner)->post(route('committees.assign-judges', $committee), ['judge_ids' => [$judge->id]])
-        ->assertRedirect()->assertSessionHas('warning', 'ميزة ربط الحكام بحساباتهم على المنصة قيد التطوير حالياً، وستتوفر قريباً.');
+        ->assertRedirect()->assertSessionHas('warning', 'هذه الميزة قيد التطوير وستكون متاحة قريبًا.');
     $this->actingAs($owner)->post(route('committees.assign-students', $committee), ['registration_ids' => [$registration->id]])->assertRedirect();
     expect(CommitteeJudge::where('committee_id', $committee->id)->where('judge_id', $judge->id)->exists())->toBeFalse();
     expect(CommitteeStudent::where('committee_id', $committee->id)->where('registration_id', $registration->id)->exists())->toBeTrue();
@@ -601,10 +642,10 @@ test('committee judge account linking is a no-op and preserves authorization', f
 
     $this->actingAs($owner)->post(route('committees.assign-judges', $committee), [
         'judge_email' => $existingJudge->email,
-    ])->assertRedirect()->assertSessionHas('warning', 'ميزة ربط الحكام بحساباتهم على المنصة قيد التطوير حالياً، وستتوفر قريباً.');
+    ])->assertRedirect()->assertSessionHas('warning', 'هذه الميزة قيد التطوير وستكون متاحة قريبًا.');
     $this->actingAs($owner)->post(route('committees.assign-judges', $committee), [
         'judge_ids' => [$otherOwner->id],
-    ])->assertRedirect()->assertSessionHas('warning', 'ميزة ربط الحكام بحساباتهم على المنصة قيد التطوير حالياً، وستتوفر قريباً.');
+    ])->assertRedirect()->assertSessionHas('warning', 'هذه الميزة قيد التطوير وستكون متاحة قريبًا.');
 
     expect(CommitteeJudge::where('committee_id', $committee->id)->pluck('judge_id')->all())->toBe([$existingJudge->id]);
 });
@@ -670,6 +711,7 @@ test('committee index preloads judge and student counts without row count querie
 
     $response->assertOk()->assertViewHas('committees', function ($committees) use ($committee) {
         $row = $committees->getCollection()->firstWhere('id', $committee->id);
+
         return $row !== null && $row->users_count === 1 && $row->students_count === 1;
     })->assertViewHas('summary', fn ($summary) => $summary['committees'] === 1 && $summary['judges'] === 1 && $summary['students'] === 1);
     expect(collect($queries)->filter(fn ($query) => str_contains(strtolower($query['query']), 'committee_judges') || str_contains(strtolower($query['query']), 'committee_manual_judges') || str_contains(strtolower($query['query']), 'committee_students'))->count())->toBe(4);
@@ -755,11 +797,16 @@ test('committee details only list approved registrations for assignment', functi
 });
 
 test('assigned judge can submit evaluation and an unassigned user cannot', function () {
-    $owner = User::factory()->create(); $judge = User::factory()->create(); $outsider = User::factory()->create();
-    $competition = workflowCompetition($owner); $branch = workflowBranch($competition); $student = workflowStudent();
+    $owner = User::factory()->create();
+    $judge = User::factory()->create();
+    $outsider = User::factory()->create();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+    $student = workflowStudent();
     $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
     $committee = Committee::create(['competition_id' => $competition->id, 'name' => 'Committee', 'branch_id' => $branch->id, 'exam_date' => now(), 'location' => 'Room']);
-    CommitteeJudge::create(['committee_id' => $committee->id, 'judge_id' => $judge->id]); CommitteeStudent::create(['committee_id' => $committee->id, 'student_id' => $student->id, 'registration_id' => $registration->id]);
+    CommitteeJudge::create(['committee_id' => $committee->id, 'judge_id' => $judge->id]);
+    CommitteeStudent::create(['committee_id' => $committee->id, 'student_id' => $student->id, 'registration_id' => $registration->id]);
     $payload = ['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'judge_id' => $judge->id, 'memorization_score' => 30, 'tajweed_score' => 25, 'performance_score' => 20, 'discipline_score' => 15];
     $this->actingAs($judge)->post(route('evaluations.store'), $payload)->assertRedirect();
     $this->actingAs($outsider)->post(route('evaluations.store'), $payload)->assertSessionHasErrors('judge_id');
@@ -825,6 +872,7 @@ test('evaluation list filters stay within authorization scope and preserve pagin
     $response->assertOk()
         ->assertViewHas('evaluations', function ($evaluations) use ($student) {
             $nextPageUrl = $evaluations->url(2);
+
             return $evaluations->total() === 1
                 && $evaluations->first()->student_id === $student->id
                 && str_contains($nextPageUrl, 'competition_id=')
@@ -932,15 +980,19 @@ test('evaluation list hides edit for ambiguous committee assignments', function 
 });
 
 test('authorized owner can generate results with ranking and cannot expose foreign results', function () {
-    $owner = User::factory()->create(); $other = User::factory()->create(); $student = workflowStudent();
-    $competition = workflowCompetition($owner); $branch = workflowBranch($competition);
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $student = workflowStudent();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
     $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
     $committee = Committee::create(['competition_id' => $competition->id, 'name' => 'Ranking Committee', 'branch_id' => $branch->id, 'exam_date' => now(), 'location' => 'Room']);
     CommitteeJudge::create(['committee_id' => $committee->id, 'judge_id' => $owner->id]);
     CommitteeStudent::create(['committee_id' => $committee->id, 'student_id' => $student->id, 'registration_id' => $registration->id]);
     Evaluation::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'judge_id' => $owner->id, 'memorization_score' => 30, 'tajweed_score' => 25, 'performance_score' => 20, 'discipline_score' => 15, 'total_score' => 90, 'percentage' => 90, 'status' => 'submitted']);
     $this->actingAs($owner)->post(route('results.generate'), ['competition_id' => $competition->id, 'branch_id' => $branch->id])->assertRedirect();
-    $result = Result::firstOrFail(); expect($result->rank)->toBe(1);
+    $result = Result::firstOrFail();
+    expect($result->rank)->toBe(1);
     $this->actingAs($other)->get(route('results.show', $result))->assertForbidden();
 });
 
@@ -1144,6 +1196,7 @@ test('results list filters are scoped to the owner and preserve query parameters
     $response->assertOk()
         ->assertViewHas('results', function ($results) use ($student) {
             $nextPageUrl = $results->url(2);
+
             return $results->total() === 1
                 && $results->first()->student_id === $student->id
                 && str_contains($nextPageUrl, 'branch_id=')
@@ -1207,14 +1260,167 @@ test('generated results remain final when results are regenerated', function () 
         ->and((float) $result->fresh()->final_score)->toBe(90.0);
 });
 
+test('result generation reports a database failure without showing false success', function () {
+    $owner = User::factory()->create();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+    $calculator = Mockery::mock(ResultCalculationService::class);
+    $calculator->shouldReceive('generate')->once()->andThrow(
+        new QueryException('sqlite', 'insert into results', [], new PDOException('synthetic failure'))
+    );
+    $this->app->instance(ResultCalculationService::class, $calculator);
+
+    $this->actingAs($owner)->from(route('results.index'))
+        ->post(route('results.generate'), ['competition_id' => $competition->id, 'branch_id' => $branch->id])
+        ->assertRedirect(route('results.index'))
+        ->assertSessionHasErrors('generation');
+});
+
 test('final result generates a certificate and public verification succeeds', function () {
-    $owner = User::factory()->create(); $student = workflowStudent(); $competition = workflowCompetition($owner); $branch = workflowBranch($competition);
+    $owner = User::factory()->create();
+    $student = workflowStudent();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
     $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
     $result = Result::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'final_score' => 90, 'percentage' => 90, 'rank' => 1, 'result_status' => 'successful']);
     $this->actingAs($owner)->post(route('results.certificate', $result))->assertRedirect();
-    $certificate = Certificate::firstOrFail(); expect($certificate->certificate_number)->not->toBeEmpty();
-    expect($certificate->certificate_type)->toBe('شهادة تقدير')->and($certificate->qr_code)->toContain('/certificates/verify/');
+    $certificate = Certificate::firstOrFail();
+    expect($certificate->certificate_number)->not->toBeEmpty();
+    expect($certificate->certificate_type)->toBe('شهادة تقدير')
+        ->and($certificate->qr_code)->toBe(route('certificates.verify', $certificate->certificate_number))
+        ->and($certificate->file_path)->toBe('')
+        ->and($certificate->show_qr)->toBeTrue();
     $this->get(route('certificates.verify', $certificate->certificate_number))->assertOk()->assertSee('شهادة صحيحة');
+    $this->get(route('certificates.verify.preview', $certificate->certificate_number))
+        ->assertOk()->assertSee('data-certificate-export', false)->assertSee($certificate->certificate_number)->assertSee('alt="QR Code"', false);
+    $this->actingAs($owner)->get(route('certificates.show', $certificate))
+        ->assertOk()->assertSee('data-certificate-export', false);
+    $this->actingAs($owner)->post(route('results.certificate', $result))->assertRedirect(route('certificates.show', $certificate));
+    expect(Certificate::where('result_id', $result->id)->count())->toBe(1);
+});
+
+test('issued certificate keeps its official presentation snapshot after related records change', function () {
+    $owner = User::factory()->create();
+    $student = workflowStudent();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+    $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
+    $result = Result::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'final_score' => 90, 'percentage' => 90, 'rank' => 1, 'result_status' => 'successful']);
+    $this->actingAs($owner)->post(route('results.certificate', $result))->assertSessionHasNoErrors();
+    $certificate = Certificate::where('result_id', $result->id)->firstOrFail();
+    $number = $certificate->certificate_number;
+    $issuedAt = $certificate->issued_at->copy();
+    $snapshot = $certificate->presentation_snapshot;
+
+    $student->update(['full_name' => 'Changed test display name']);
+    $competition->update(['title' => 'Changed test competition title']);
+    $owner->update(['organization_name' => 'Changed test organization']);
+    $result->update(['final_score' => 72, 'percentage' => 72]);
+    DB::table('competition_branches')->where('id', $branch->id)->update(['name' => 'Changed test level']);
+
+    $this->get(route('certificates.verify.preview', $number))
+        ->assertOk()
+        ->assertSee($number)
+        ->assertSee('Test Student')
+        ->assertSee($snapshot['competition_title'])
+        ->assertSee($snapshot['organization_name'])
+        ->assertSee('Branch A')
+        ->assertSee('90%')
+        ->assertDontSee('Changed test display name')
+        ->assertDontSee('Changed test competition title')
+        ->assertDontSee('Changed test organization')
+        ->assertDontSee('Changed test level')
+        ->assertDontSee('72%');
+    $this->get(route('certificates.verify', $number))
+        ->assertOk()
+        ->assertSee($snapshot['student_name'])
+        ->assertSee($snapshot['competition_title'])
+        ->assertSee('90.00')
+        ->assertDontSee('Changed test display name')
+        ->assertDontSee('72.00');
+
+    expect($certificate->fresh()->certificate_number)->toBe($number)
+        ->and($certificate->fresh()->issued_at->equalTo($issuedAt))->toBeTrue()
+        ->and($certificate->fresh()->template_version)->toBe('certificate-v1')
+        ->and($certificate->fresh()->presentation_snapshot)->toMatchArray([
+            'student_name' => 'Test Student',
+            'competition_title' => $snapshot['competition_title'],
+            'organization_name' => $snapshot['organization_name'],
+            'level_name' => 'Branch A',
+            'final_score' => '90.00',
+            'percentage' => '90.00',
+        ]);
+});
+
+test('certificate issuance stores the current QR visibility setting on the official record', function () {
+    app(PlatformSettingsService::class)->update(['certificate.show_qr' => false]);
+    $owner = User::factory()->create();
+    $student = workflowStudent();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+    $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
+    $result = Result::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'final_score' => 90, 'percentage' => 90, 'rank' => 1, 'result_status' => 'successful']);
+
+    $this->actingAs($owner)->post(route('results.certificate', $result))->assertSessionHasNoErrors();
+    $certificate = Certificate::where('result_id', $result->id)->firstOrFail();
+    expect($certificate->show_qr)->toBeFalse();
+    $this->get(route('certificates.verify.preview', $certificate->certificate_number))
+        ->assertOk()->assertDontSee('alt="QR Code"', false);
+});
+
+test('certificate issuance creates a record without storing a PDF', function () {
+    $owner = User::factory()->create();
+    $student = workflowStudent();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+    $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
+    $result = Result::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'final_score' => 90, 'percentage' => 90, 'rank' => 1, 'result_status' => 'successful']);
+    Storage::fake('local');
+    $this->actingAs($owner)->post(route('results.certificate', $result))->assertSessionHasNoErrors();
+    $certificate = Certificate::query()->where('result_id', $result->id)->firstOrFail();
+    expect($certificate->file_path)->toBe('');
+    Storage::disk('local')->assertMissing('certificates/'.$certificate->certificate_number.'.pdf');
+});
+
+test('new certificate records use the client-side PDF export marker', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+    $owner = User::factory()->create();
+    $student = workflowStudent();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+    $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
+    $result = Result::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'final_score' => 90, 'percentage' => 90, 'rank' => 1, 'result_status' => 'successful']);
+    $this->actingAs($owner)->post(route('results.certificate', $result))->assertSessionHasNoErrors();
+    $certificate = Certificate::where('result_id', $result->id)->firstOrFail();
+    expect($certificate->file_path)->toBe('');
+    Storage::disk('local')->assertMissing('certificates/'.$certificate->certificate_number.'.pdf');
+    Storage::disk('public')->assertMissing('certificates/'.$certificate->certificate_number.'.pdf');
+});
+
+test('bulk certificate issuance creates client-export records without storing PDFs', function () {
+    $owner = User::factory()->create();
+    $competition = workflowCompetition($owner);
+    $branch = workflowBranch($competition);
+    $results = collect();
+    foreach (range(1, 2) as $index) {
+        $student = workflowStudent();
+        $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
+        $results->push(Result::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'registration_id' => $registration->id, 'final_score' => 90, 'percentage' => 90, 'rank' => $index, 'result_status' => 'successful']));
+    }
+    Storage::fake('local');
+    Storage::fake('public');
+    $this->actingAs($owner)->post(route('results.certificates.bulk'), ['result_ids' => $results->pluck('id')->all()])
+        ->assertRedirect()->assertSessionHas('status', 'تم إصدار 2 شهادة تقدير بنجاح.');
+    $certificates = Certificate::whereIn('result_id', $results->pluck('id'))->get();
+    expect($certificates)->toHaveCount(2)
+        ->and($certificates->every(fn ($certificate) => $certificate->file_path === ''))->toBeTrue()
+        ->and($certificates->every(fn ($certificate) => $certificate->template_version === 'certificate-v1'))->toBeTrue()
+        ->and($certificates->every(fn ($certificate) => $certificate->presentation_snapshot['student_name'] !== ''))->toBeTrue();
+    foreach ($certificates as $certificate) {
+        Storage::disk('local')->assertMissing('certificates/'.$certificate->certificate_number.'.pdf');
+        Storage::disk('public')->assertMissing('certificates/'.$certificate->certificate_number.'.pdf');
+    }
 });
 
 test('certificate list filters remain owner-scoped and preserve query parameters', function () {
@@ -1272,6 +1478,7 @@ test('certificate list filters remain owner-scoped and preserve query parameters
     $response->assertOk()
         ->assertViewHas('certificates', function ($certificates) use ($certificate) {
             $nextPageUrl = $certificates->url(2);
+
             return $certificates->total() === 1
                 && $certificates->first()->id === $certificate->id
                 && str_contains($nextPageUrl, 'branch_id=')
@@ -1299,4 +1506,37 @@ test('report statistics remain scoped to the authenticated competition owner', f
             && $statistics['registrations'] === 0
             && $statistics['results'] === 0
             && $statistics['certificates'] === 0);
+});
+
+test('report paginators preserve the other report section page', function () {
+    $owner = User::factory()->create();
+
+    foreach (range(1, 16) as $index) {
+        $competition = workflowCompetition($owner);
+        $competition->update(['title' => "Report Pagination Competition {$index}"]);
+        $branch = workflowBranch($competition);
+        Registration::create([
+            'competition_id' => $competition->id,
+            'branch_id' => $branch->id,
+            'student_id' => workflowStudent()->id,
+            'status' => 'approved',
+            'registered_at' => now(),
+        ]);
+    }
+
+    $this->actingAs($owner)
+        ->get(route('reports.index', ['competitions_page' => 2, 'registrations_page' => 2]))
+        ->assertOk()
+        ->assertViewHas('competitions', function ($competitions) {
+            return $competitions->currentPage() === 2
+                && $competitions->total() === 16
+                && $competitions->count() === 1
+                && str_contains($competitions->url(1), 'registrations_page=2');
+        })
+        ->assertViewHas('registrations', function ($registrations) {
+            return $registrations->currentPage() === 2
+                && $registrations->total() === 16
+                && $registrations->count() === 1
+                && str_contains($registrations->url(1), 'competitions_page=2');
+        });
 });

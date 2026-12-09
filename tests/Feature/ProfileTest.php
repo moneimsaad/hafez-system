@@ -17,14 +17,16 @@ test('profile information can be updated', function () {
 
     $response = $this
         ->actingAs($user)
+        ->followingRedirects()
         ->patch('/profile', [
             'name' => 'Test User',
             'email' => 'changed@example.com',
         ]);
 
     $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect('/profile');
+        ->assertOk()
+        ->assertSee('تم تحديث بيانات الحساب بنجاح.')
+        ->assertSessionHasNoErrors();
 
     $user->refresh();
 

@@ -6,8 +6,11 @@ use App\Models\Competition;
 use App\Models\CompetitionBranch;
 use App\Models\Evaluation;
 use App\Models\Registration;
+use App\Models\Result;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\EvaluationWriteService;
+use Illuminate\Validation\ValidationException;
 
 function bulkEvaluationFixture(int $students = 55): array
 {
@@ -36,6 +39,7 @@ function bulkEvaluationFixture(int $students = 55): array
         $registration = Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => 'approved', 'registered_at' => now()]);
         CommitteeStudent::create(['committee_id' => $committee->id, 'student_id' => $student->id, 'registration_id' => $registration->id]);
     }
+
     return compact('owner', 'judge', 'other', 'competition', 'branch', 'committee');
 }
 
@@ -109,6 +113,35 @@ test('bulk evaluation saves complete rows and updates the same evaluator without
     expect(Evaluation::where('judge_id', $fixture['judge']->id)->count())->toBe(2);
 });
 
+test('blank bulk evaluation shows a no-change message and does not create an evaluation', function () {
+    $fixture = bulkEvaluationFixture(1);
+    $registration = Registration::firstOrFail();
+
+    $this->actingAs($fixture['judge'])
+        ->from(route('committees.evaluations.bulk', $fixture['committee']))
+        ->post(route('committees.evaluations.bulk.store', $fixture['committee']), ['rows' => [
+            $registration->id => ['registration_id' => $registration->id, 'scores' => [['score' => ''], ['score' => null], ['score' => '']]],
+        ]])
+        ->assertRedirect(route('committees.evaluations.bulk', [$fixture['committee'], 'page' => 1]))
+        ->assertSessionHas('warning', 'لم يتم إدخال أي درجات، لذلك لم يُحفظ أي تقييم. أدخل درجات المعايير المطلوبة ثم حاول مرة أخرى.')
+        ->assertSessionMissing('status');
+
+    expect(Evaluation::count())->toBe(0);
+});
+
+test('zero is a valid score in bulk evaluation and is reported as saved', function () {
+    $fixture = bulkEvaluationFixture(1);
+    $registration = Registration::firstOrFail();
+
+    $this->actingAs($fixture['judge'])
+        ->post(route('committees.evaluations.bulk.store', $fixture['committee']), ['rows' => [
+            $registration->id => ['registration_id' => $registration->id, 'scores' => [['score' => 0], ['score' => 0], ['score' => 0]]],
+        ]])
+        ->assertSessionHas('status', 'تم حفظ 1 تقييماً بنجاح.');
+
+    expect((float) Evaluation::firstOrFail()->total_score)->toBe(0.0);
+});
+
 test('bulk evaluation saves stay on the current page while save and continue opens evaluations', function () {
     $fixture = bulkEvaluationFixture(1);
     $registration = Registration::query()->where('competition_id', $fixture['competition']->id)->firstOrFail();
@@ -171,6 +204,100 @@ test('bulk evaluation rejects partially completed rows atomically', function () 
         ], 'page' => 1, 'save_and_next' => '1']);
     $response->assertRedirect($bulkUrl)->assertSessionHasErrors();
     expect(Evaluation::count())->toBe(0);
+});
+
+test('bulk evaluation rejects a stale assignment after registration is rejected', function () {
+    $fixture = bulkEvaluationFixture(1);
+    $registration = Registration::firstOrFail();
+    $registration->update(['status' => 'rejected']);
+
+    $this->actingAs($fixture['judge'])->post(route('committees.evaluations.bulk.store', $fixture['committee']), [
+        'rows' => [['registration_id' => $registration->id, 'scores' => [['score' => 40], ['score' => 20], ['score' => 20]]]],
+    ])->assertSessionHasErrors('rows.0.registration_id');
+
+    expect(Evaluation::count())->toBe(0);
+});
+
+test('final results prevent evaluation edits through bulk and autosave', function () {
+    $fixture = bulkEvaluationFixture(1);
+    $registration = Registration::firstOrFail();
+    $scores = [['score' => 40], ['score' => 20], ['score' => 20]];
+    $url = route('committees.evaluations.autosave', [$fixture['committee'], $registration]);
+    $this->actingAs($fixture['judge'])->patchJson($url, ['registration_id' => $registration->id, 'scores' => $scores])->assertOk();
+    Result::create(['competition_id' => $registration->competition_id, 'branch_id' => $registration->branch_id,
+        'student_id' => $registration->student_id, 'registration_id' => $registration->id,
+        'final_score' => 80, 'percentage' => 80, 'rank' => 1, 'result_status' => 'successful']);
+
+    $changed = [['score' => 10], ['score' => 20], ['score' => 20]];
+    $this->patchJson($url, ['registration_id' => $registration->id, 'scores' => $changed])
+        ->assertUnprocessable()->assertJsonValidationErrors('registration_id');
+    $this->post(route('committees.evaluations.bulk.store', $fixture['committee']), [
+        'rows' => [['registration_id' => $registration->id, 'scores' => $changed]],
+    ])->assertSessionHasErrors('rows.0.registration_id');
+    expect((float) Evaluation::firstOrFail()->total_score)->toBe(80.0)
+        ->and((float) $registration->fresh()->result->final_score)->toBe(80.0);
+    $this->get(route('committees.evaluations.bulk', $fixture['committee']))
+        ->assertOk()->assertSee('النتيجة نهائية ولا يمكن تعديل التقييم.');
+});
+
+test('individual evaluation submission is rejected after a result exists', function () {
+    $fixture = bulkEvaluationFixture(1);
+    $registration = Registration::firstOrFail();
+    Result::create(['competition_id' => $registration->competition_id, 'branch_id' => $registration->branch_id,
+        'student_id' => $registration->student_id, 'registration_id' => $registration->id,
+        'final_score' => 80, 'percentage' => 80, 'rank' => 1, 'result_status' => 'successful']);
+    $this->actingAs($fixture['owner'])->post(route('evaluations.store'), [
+        'competition_id' => $registration->competition_id, 'branch_id' => $registration->branch_id,
+        'student_id' => $registration->student_id, 'registration_id' => $registration->id,
+        'judge_id' => $fixture['owner']->id, 'scores' => [['score' => 40], ['score' => 20], ['score' => 20]],
+    ])->assertSessionHasErrors('registration_id');
+    expect(Evaluation::count())->toBe(0);
+});
+
+test('protected evaluation write rechecks final results inside its transaction', function () {
+    $fixture = bulkEvaluationFixture(1);
+    $registration = Registration::firstOrFail();
+    Result::create(['competition_id' => $registration->competition_id, 'branch_id' => $registration->branch_id,
+        'student_id' => $registration->student_id, 'registration_id' => $registration->id,
+        'final_score' => 80, 'percentage' => 80, 'rank' => 1, 'result_status' => 'successful']);
+    $called = false;
+    expect(fn () => app(EvaluationWriteService::class)->write($fixture['competition']->id, [$registration->id], function () use (&$called) {
+        $called = true;
+    }))->toThrow(ValidationException::class);
+    expect($called)->toBeFalse();
+});
+
+test('organizer can generate results from their evaluation without a linked judge account', function () {
+    $fixture = bulkEvaluationFixture(1);
+    $fixture['committee']->committeeJudges()->delete();
+    $registration = Registration::firstOrFail();
+    $this->actingAs($fixture['owner'])->post(route('results.generate'), [
+        'competition_id' => $fixture['competition']->id, 'branch_id' => $fixture['branch']->id,
+    ])->assertSessionHasErrors('branch_id');
+    $this->patchJson(route('committees.evaluations.autosave', [$fixture['committee'], $registration]), [
+        'registration_id' => $registration->id, 'scores' => [['score' => 40], ['score' => 20], ['score' => 20]],
+    ])->assertOk();
+    $this->post(route('results.generate'), [
+        'competition_id' => $fixture['competition']->id, 'branch_id' => $fixture['branch']->id,
+    ])->assertSessionHasNoErrors();
+    expect((float) $registration->fresh()->result->final_score)->toBe(80.0);
+});
+
+test('evaluation and result endpoints reject registrations and levels from another owned competition', function () {
+    $first = bulkEvaluationFixture(1);
+    $second = bulkEvaluationFixture(1);
+    $second['competition']->update(['created_by' => $first['owner']->id, 'competition_number' => 2]);
+    $foreignRegistration = Registration::where('competition_id', $second['competition']->id)->firstOrFail();
+    $scores = [['score' => 40], ['score' => 20], ['score' => 20]];
+    $this->actingAs($first['owner'])->patchJson(route('committees.evaluations.autosave', [$first['committee'], $foreignRegistration]), [
+        'registration_id' => $foreignRegistration->id, 'scores' => $scores,
+    ])->assertUnprocessable()->assertJsonValidationErrors('registration_id');
+    $this->post(route('committees.evaluations.bulk.store', $first['committee']), [
+        'rows' => [['registration_id' => $foreignRegistration->id, 'scores' => $scores]],
+    ])->assertSessionHasErrors('rows.0.registration_id');
+    $this->post(route('results.generate'), ['competition_id' => $first['competition']->id, 'branch_id' => $second['branch']->id])
+        ->assertSessionHasErrors('branch_id');
+    expect(Evaluation::count())->toBe(0)->and(Result::count())->toBe(0);
 });
 
 test('bulk evaluation attaches Arabic maximum error to the submitted registration row', function () {

@@ -9,7 +9,7 @@
         <x-ui.validation-errors />
         <x-auth-session-status class="alert alert-success mb-4" :status="session('status')" />
 
-        <form method="POST" action="{{ route('login') }}" data-auth-submit data-loading-text="جاري تسجيل الدخول...">
+        <form id="login-form" method="POST" action="{{ route('login') }}" data-auth-submit data-loading-text="جاري تسجيل الدخول...">
             @csrf
             <div class="mb-3">
                 <label for="email" class="form-label">البريد الإلكتروني</label>

@@ -1,9 +1,2 @@
-@include('errors.layout', [
-    'code' => '404',
-    'title' => 'الصفحة غير موجودة',
-    'description' => 'الرابط المطلوب غير متاح أو ربما تم تغييره.',
-    'actions' => [
-        ['label' => 'العودة للرئيسية', 'href' => url('/'), 'class' => 'btn-success'],
-        ['label' => 'الرجوع للخلف', 'href' => url()->previous() ?: url('/'), 'class' => 'btn-outline-secondary'],
-    ],
-])
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><x-seo-meta title="الصفحة غير موجودة | سيستم حافظ" description="تعذر العثور على الصفحة المطلوبة." robots="noindex,follow" />@include('components.site-icons')@vite(['resources/css/app.css','resources/js/app.js'])</head><body class="hafez-public-shell"><main class="container py-5 text-center"><h1 class="display-5">الصفحة غير موجودة</h1><p class="text-muted">قد يكون الرابط قد تغير أو لم تعد الصفحة متاحة.</p><a class="btn btn-success" href="{{ url('/') }}">العودة إلى الصفحة الرئيسية</a></main></body></html>

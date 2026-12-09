@@ -2,9 +2,14 @@
 
 namespace App\Providers;
 
+use App\Mail\PinnedSmtpTransportFactory;
+use App\Services\IntegrationSettingsService;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,6 +29,25 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::defaultView('vendor.pagination.hafez');
+        VerifyEmail::toMailUsing(fn ($notifiable, string $url) => (new MailMessage)
+            ->from(config('mail.from.address'), 'نظام حافظ | Hafez System')
+            ->subject('تأكيد البريد الإلكتروني في نظام حافظ')
+            ->view(['emails.verify-email', 'emails.verify-email-text'], [
+                'verificationUrl' => $url,
+                'expiresMinutes' => config('auth.verification.expire', 60),
+                'brandName' => 'نظام حافظ | Hafez System',
+                'logoUrl' => url('brand/hafez-system-approved-lockup.jpg'),
+            ]));
+        config(['integrations.mail_fallback' => config('mail')]);
+        Mail::extend('pinned_smtp', function (array $config) {
+            return app(PinnedSmtpTransportFactory::class)->create($config);
+        });
+        try {
+            $integrationMail = app(IntegrationSettingsService::class);
+            $integrationMail->applyRuntimeMailConfiguration();
+        } catch (\Throwable) {
+            // A missing integration setting must never prevent the application from booting.
+        }
 
         RateLimiter::for('registration-request', function (Request $request) {
             return Limit::perMinutes(
@@ -32,6 +56,9 @@ class AppServiceProvider extends ServiceProvider
             )->by('registration|'.strtolower((string) $request->input('email')).'|'.$request->ip())
                 ->response(fn (Request $request) => $this->rateLimitRedirect($request, 'email'));
         });
+
+        RateLimiter::for('username-suggestion', fn (Request $request) => Limit::perMinute(10)
+            ->by('username-suggestion|'.$request->ip()));
 
         RateLimiter::for('password-reset-request', function (Request $request) {
             $decay = config('otp.request_decay_minutes');
@@ -92,7 +119,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $destination = $request->routeIs('password.email')
             ? route('password.request')
-            : route('register');
+            : route('organizer.register');
 
         return redirect()->to($destination)
             ->withInput($request->except(['password', 'password_confirmation']))

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Mail;
 
 it('provisions six independent reusable defaults for each organizer and remains idempotent', function () {
     Mail::fake();
-    $this->post(route('register'), [
+    $this->post(route('organizer.register.store'), [
         'name' => 'Organizer One', 'organization_name' => 'Org One', 'username' => 'org_one',
         'email' => 'org1@example.test', 'phone' => '01012345678', 'password' => 'password', 'password_confirmation' => 'password',
     ])->assertRedirect(route('otp.verify.form'));

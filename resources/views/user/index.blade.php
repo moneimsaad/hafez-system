@@ -29,17 +29,19 @@
                 </select>
             </div>
         </x-ui.search-filter>
-        @if($users->count())<x-ui.data-table :headers="['الاسم','البريد الإلكتروني','الهاتف','الدور','الحالة','الإجراءات']">
+        @if($users->count())<x-ui.data-table :headers="['الاسم','البريد الإلكتروني','الدور','الحالة','توثيق البريد','المسابقات','تاريخ التسجيل','الإجراءات']">
             @foreach($users as $user)<tr>
                 <td class="fw-semibold">{{ $user->name }}</td>
                 <td>{{ $user->email }}</td>
-                <td>{{ $user->phone }}</td>
                 <td>
                     <span class="badge text-bg-{{ $user->role === 'Platform Admin' ? 'warning' : 'success' }}">{{ $user->role === 'Platform Admin' ? 'مدير المنصة' : 'مستخدم' }}</span>
                 </td>
                 <td>
                     <x-ui.status-badge :status="$user->status" />
                 </td>
+                <td>{{ $user->email_verified_at ? 'مؤكد' : 'غير مؤكد' }}</td>
+                <td>{{ $user->competitions_count }}</td>
+                <td>{{ $user->created_at?->format('Y-m-d') }}</td>
                 <td>
                     <x-ui.action-buttons>
                         <a href="{{ route('users.show',$user) }}" class="btn btn-sm btn-outline-success">عرض</a>

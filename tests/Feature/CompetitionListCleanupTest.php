@@ -11,7 +11,7 @@ it('shows the canonical public registration action only when a competition is el
 
     $this->actingAs($owner)->get(route('competitions.index'))
         ->assertOk()
-        ->assertSee('فتح التسجيل العام')
+        ->assertSee('فتح صفحة التسجيل')
         ->assertDontSee('نسخ الرابط')
         ->assertDontSee('data-copy-url');
     expect(route('competitions.public-register-canonical', [$owner->username, $competition->competition_number]))

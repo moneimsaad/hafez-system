@@ -9,7 +9,7 @@
 
 @if($alertMessage)
     <div {{ $attributes->merge(['class' => 'alert alert-'.$alertType.' d-flex align-items-start justify-content-between gap-3']) }} role="alert" aria-live="polite">
-        <span>{{ $alertMessage }}</span>
+        <span>{{ __($alertMessage) }}</span>
         <button type="button" class="btn-close flex-shrink-0" data-bs-dismiss="alert" aria-label="إغلاق التنبيه"></button>
     </div>
 @endif

@@ -46,7 +46,7 @@
                 <select id="status" name="status" class="form-select">
                     <option value="">كل الحالات</option>
                     @foreach($statuses as $status)
-                        <option value="{{ $status }}" @selected((string) request('status') === (string) $status)>{{ ['pending' => 'بانتظار التقييم', 'submitted' => 'تم التقييم'][$status] ?? $status }}</option>
+                        <option value="{{ $status }}" @selected((string) request('status') === (string) $status)>{{ ['pending' => 'بانتظار التقييم', 'submitted' => 'تم التقييم'][$status] ?? 'حالة أخرى' }}</option>
                     @endforeach
                 </select>
             </div>
@@ -67,7 +67,7 @@
                 @if(request('competition_id'))<span class="badge text-bg-light border">المسابقة محددة</span>@endif
                 @if(request('branch_id'))<span class="badge text-bg-light border">المستوى محدد</span>@endif
                 @if(request('judge_id'))<span class="badge text-bg-light border">الحكم محدد</span>@endif
-                @if(request('status'))<span class="badge text-bg-light border">الحالة: {{ request('status') }}</span>@endif
+                @if(request('status'))<span class="badge text-bg-light border">الحالة: {{ ['pending' => 'بانتظار التقييم', 'submitted' => 'تم التقييم'][request('status')] ?? 'حالة أخرى' }}</span>@endif
                 @if(request('committee_id'))<span class="badge text-bg-light border">اللجنة محددة</span>@endif
             </div>
         @endif

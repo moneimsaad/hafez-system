@@ -15,8 +15,12 @@
         <x-ui.alert />
         <x-ui.validation-errors />
         @php
-            $hasBranches = $competition->competitionBranches()->exists();
-            $registrationReady = app(\App\Services\CompetitionStatusService::class)->isRegistrationOpen($competition);
+            $setupBranches = $competition->competitionBranches()->get(['id', 'total_score', 'passing_score']);
+            $hasBranches = $setupBranches->isNotEmpty();
+            $rulesConfigured = $hasBranches && $setupBranches->every(fn ($branch) => $branch->total_score !== null && $branch->passing_score !== null);
+            $statusService = app(\App\Services\CompetitionStatusService::class);
+            $registrationConfigured = $statusService->isReady($competition);
+            $registrationAvailability = $statusService->registrationAvailability($competition);
             $availableTransitions = $availableTransitions ?? [];
             $currentLifecycleState = $currentLifecycleState ?? app(\App\Services\CompetitionLifecycleService::class)->state($competition);
             $currentLifecycleLabel = $currentLifecycleLabel ?? app(\App\Services\CompetitionLifecycleService::class)->label($currentLifecycleState);
@@ -28,23 +32,45 @@
             <div class="card-body p-4">
                 <h2 class="h5 mb-3">خطوات تجهيز المسابقة</h2>
                 <ol class="mb-3 ps-3">
-                    <li class="mb-2">إنشاء المسابقة <span class="text-success">✓</span></li>
-                    <li class="mb-2">إضافة مستويات المسابقة @if($hasBranches)<span class="text-success">✓</span>@else<span class="text-muted">— أضف مستويات المسابقة للبدء</span>@endif</li>
-                    <li class="mb-2">تهيئة قواعد المستويات @if($hasBranches)<span class="text-success">✓</span>@else<span class="text-muted">— بعد إضافة المستويات</span>@endif</li>
-                    <li class="mb-2">فتح التسجيل @if($registrationReady)<span class="text-success">✓</span>@else<span class="text-muted">— اختر الحالة وافتح فترة التسجيل</span>@endif</li>
-                    <li>مشاركة رابط التسجيل العام @if($publicUrl && $registrationReady)<span class="text-success">✓</span>@else<span class="text-muted">— سيظهر بعد اكتمال المتطلبات</span>@endif</li>
+                    <li class="mb-2">إنشاء المسابقة <span class="badge text-bg-success">مكتملة</span></li>
+                    <li class="mb-2">إضافة مستويات المسابقة @if($hasBranches)<span class="badge text-bg-success">مكتملة</span>@else<span class="badge text-bg-warning">الخطوة الحالية</span> <a href="{{ route('competitions.levels.add-existing', $competition) }}">إضافة مستوى</a>@endif</li>
+                    <li class="mb-2">تهيئة قواعد المستويات @if($rulesConfigured)<span class="badge text-bg-success">مكتملة</span>@elseif(!$hasBranches)<span class="text-muted">تبدأ بعد إضافة مستوى</span>@else<span class="badge text-bg-warning">تحتاج مراجعة</span> <a href="{{ route('competition-branches.index', ['competition_id' => $competition->id]) }}">مراجعة المستويات</a>@endif</li>
+                    <li class="mb-2">تحديد مواعيد التسجيل والاختبارات @if($registrationConfigured)<span class="badge text-bg-success">مكتملة</span>@else<span class="badge text-bg-warning">تحتاج استكمالاً</span> <a href="{{ route('competitions.edit', $competition) }}">تعديل مواعيد المسابقة</a>@endif</li>
+                    <li class="mb-2">نشر المسابقة وفتح التسجيل @if($registrationAvailability['is_open'])<span class="badge text-bg-success">مفتوح الآن</span>@elseif($registrationAvailability['label'] === 'يفتح التسجيل قريباً')<span class="badge text-bg-info">مجدول</span>@else<span class="badge text-bg-secondary">{{ $registrationAvailability['label'] }}</span>@endif</li>
+                    <li>تجهيز رابط التسجيل العام @if($publicUrl && $registrationConfigured)<span class="badge text-bg-success">جاهز</span>@else<span class="text-muted">يتطلب استكمال الإعداد واسم مستخدم للمنظم</span>@endif</li>
                 </ol>
+                <div class="alert alert-light border mb-3"><strong>الخطوة التالية:</strong>
+                    @if(!$hasBranches)
+                        أضف مستوى واحداً على الأقل حتى يمكن إعداد المشاركة والتقييم.
+                    @elseif(!$rulesConfigured)
+                        راجع الدرجة الكلية ودرجة النجاح للمستويات قبل فتح التسجيل.
+                    @elseif(!$registrationConfigured)
+                        استكمل جميع مواعيد التسجيل والاختبارات من <a href="{{ route('competitions.edit', $competition) }}">تعديل المسابقة</a>.
+                    @elseif($currentLifecycleState === \App\Services\CompetitionLifecycleService::DRAFT)
+                        انشر المسابقة من <a href="#competition-lifecycle-actions">إجراءات حالة المسابقة</a>، ثم افتح التسجيل.
+                    @elseif($registrationAvailability['label'] === 'يفتح التسجيل قريباً')
+                        يمكنك <a href="{{ $publicUrl ?? route('competitions.public-register', $competition) }}" target="_blank" rel="noopener">معاينة صفحة التسجيل</a> الآن، وسيفتح النموذج في الموعد الموضح أدناه.
+                    @elseif($registrationAvailability['is_open'])
+                        شارك <a href="{{ $publicUrl ?? route('competitions.public-register', $competition) }}" target="_blank" rel="noopener">رابط التسجيل العام</a> مع المشاركين.
+                    @else
+                        {{ $registrationAvailability['message'] }} راجع إجراءات المسابقة أدناه عند الحاجة.
+                    @endif
+                </div>
                 @if(!$hasBranches)
-                    <a href="{{ route('competitions.levels.add-existing', $competition) }}" class="btn btn-success">إضافة مستوى لهذه المسابقة</a>
-                @elseif(!$registrationReady)
-                    <div class="alert alert-warning mb-0">أضف مستويات المسابقة وتأكد من فترة التسجيل والحالة «مفتوح للتسجيل» قبل مشاركة الرابط.</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="{{ route('competitions.levels.add-existing', $competition) }}" class="btn btn-success">إضافة مستوى</a>
+                    </div>
+                @elseif(!$registrationConfigured)
+                    <div class="alert alert-warning mb-0">أكمل مستويات المسابقة ومواعيد التسجيل والاختبارات قبل مشاركة الرابط.</div>
+                @elseif($registrationAvailability['is_open'])
+                    <div class="alert alert-success mb-0">التسجيل متاح الآن. {{ $registrationAvailability['message'] }}</div>
                 @else
-                    <div class="alert alert-success mb-0">المسابقة جاهزة لاستقبال تسجيلات الطلاب.</div>
+                    <div class="alert alert-{{ $registrationAvailability['tone'] }} mb-0" role="status"><strong>{{ $registrationAvailability['label'] }}.</strong> {{ $registrationAvailability['message'] }}</div>
                 @endif
             </div>
         </div>
         @if($availableTransitions)
-            <div class="card hafez-card border-0 mb-4">
+            <div id="competition-lifecycle-actions" class="card hafez-card border-0 mb-4">
                 <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <div>
                         <h2 class="h5 mb-1">حالة المسابقة</h2>
@@ -55,7 +81,7 @@
                         @if($isEvaluationRollback)
                             <button type="button" class="btn btn-outline-warning" data-evaluation-rollback-trigger x-data x-on:click.prevent="$dispatch('open-modal', 'evaluation-rollback')">العودة إلى {{ $transition['label'] }}</button>
                         @else
-                            <form method="POST" action="{{ route('competitions.status.update', $competition) }}" class="d-inline">
+                            <form method="POST" action="{{ route('competitions.status.update', $competition) }}" class="d-inline" @if(in_array($transition['state'], [\App\Services\CompetitionLifecycleService::REGISTRATION_CLOSED, \App\Services\CompetitionLifecycleService::RESULTS_PUBLISHED, \App\Services\CompetitionLifecycleService::COMPLETED], true)) data-confirm="تغيير حالة المسابقة إلى {{ $transition['label'] }} سيؤثر في الإجراءات المتاحة بعدها. هل تريد المتابعة؟" data-confirm-title="تأكيد تغيير حالة المسابقة" data-confirm-label="نعم، غيّر الحالة" @endif>
                                 @csrf
                                 <input type="hidden" name="status" value="{{ $transition['state'] }}">
                                 <input type="hidden" name="expected_status" value="{{ $competition->status }}">
@@ -130,7 +156,7 @@
                     <div class="card-body p-4">
                         <h2 class="h5">إجراءات</h2>
                         <x-ui.action-buttons class="flex-column align-items-stretch">
-                            <a href="{{ route('competitions.levels.add-existing', $competition) }}" class="btn btn-outline-success">إضافة مستوى لهذه المسابقة</a>
+                            <a href="{{ route('competitions.levels.add-existing', $competition) }}" class="btn btn-success">إضافة مستوى</a>
                             @if ($publicUrl)
                                 <a href="{{ $publicUrl }}" target="_blank" rel="noopener" class="btn btn-success">فتح صفحة تسجيل الطلاب</a>
                                 <div class="input-group input-group-sm mt-2" dir="ltr"><input id="public-registration-url" class="form-control" value="{{ $publicUrl }}" readonly aria-label="رابط التسجيل العام"><button type="button" class="btn btn-outline-success" data-copy-url="#public-registration-url">نسخ الرابط</button></div>
@@ -147,7 +173,7 @@
             </div>
         </div>
         <div class="mt-4">
-            <form method="POST" action="{{ route('competitions.destroy', $competition) }}" onsubmit="return confirm('هل تريد حذف هذه المسابقة؟');">
+            <form method="POST" action="{{ route('competitions.destroy', $competition) }}" data-confirm="سيتم حذف المسابقة وسجلاتها التابعة وفق ضوابط النظام. لا يمكن التراجع عن هذا الإجراء." data-confirm-title="تأكيد حذف المسابقة" data-confirm-label="حذف المسابقة">
                 @csrf @method('DELETE')<x-ui.confirm-button label="حذف المسابقة" />
             </form>
         </div>

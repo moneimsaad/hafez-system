@@ -4,15 +4,10 @@ namespace App\Services;
 
 use App\Models\Certificate;
 use App\Models\Result;
-use Illuminate\Support\Facades\Storage;
-use Barryvdh\DomPDF\Facade\Pdf;
-use Endroid\QrCode\Builder\Builder;
 
 class CertificateGenerationService
 {
-    public function __construct(private readonly PlatformSettingsService $settings)
-    {
-    }
+    public function __construct(private readonly PlatformSettingsService $settings) {}
 
     public function generate(Result $result): Certificate
     {
@@ -21,27 +16,9 @@ class CertificateGenerationService
         $number = $this->uniqueNumber();
         $issuedAt = now();
         $verificationUrl = url('/certificates/verify/'.$number);
-        $qrDataUri = (new Builder(data: $verificationUrl, size: 300, margin: 10))->build()->getDataUri();
-        $organizationName = $result->competition?->creator?->organization_name
-            ?: $result->competition?->creator?->name
-            ?: 'الجهة المنظمة';
-        $pdf = Pdf::loadView('certificate.pdf', [
-            'certificateNumber' => $number,
-            'student' => $result->student,
-            'competition' => $result->competition,
-            'branch' => $result->competitionBranch,
-            'type' => 'شهادة تقدير',
-            'percentage' => $result->percentage,
-            'qrDataUri' => $qrDataUri,
-            'showQr' => $this->settings->boolean('certificate.show_qr', true),
-            'certificateTitle' => $this->settings->get('certificate.title', 'شهادة تقدير'),
-            'certificateIssuer' => $this->settings->get('certificate.issuer', ''),
-            'certificateFooter' => $this->settings->get('certificate.footer', ''),
-            'organizationName' => $organizationName,
-            'issuedAt' => $issuedAt,
-        ])->setPaper('a4', 'landscape');
-        $filePath = 'certificates/'.$number.'.pdf';
-        Storage::disk('public')->put($filePath, $pdf->output());
+        $showQr = $this->settings->boolean('certificate.show_qr', true);
+        $branch = $result->competitionBranch;
+        $organizer = $result->competition?->creator;
 
         return Certificate::create([
             'student_id' => $result->student_id,
@@ -51,7 +28,20 @@ class CertificateGenerationService
             'certificate_type' => 'شهادة تقدير',
             'certificate_number' => $number,
             'qr_code' => $verificationUrl,
-            'file_path' => $filePath,
+            'show_qr' => $showQr,
+            'presentation_snapshot' => [
+                'student_name' => (string) ($result->student?->full_name ?? ''),
+                'organization_name' => (string) ($organizer?->organization_name ?: $organizer?->name ?: 'الجهة المنظمة'),
+                'competition_title' => (string) ($result->competition?->title ?? ''),
+                'level_name' => (string) ($branch?->name ?? ''),
+                'level_scope' => (string) ($branch?->memorization_amount ?: $branch?->description ?? ''),
+                'final_score' => $result->final_score === null ? null : (string) $result->final_score,
+                'percentage' => $result->percentage === null ? null : (string) $result->percentage,
+            ],
+            'template_version' => 'certificate-v1',
+            // The legacy column is non-nullable. An empty path marks this
+            // certificate for authorized client-side PDF generation.
+            'file_path' => '',
             'issued_at' => $issuedAt,
         ]);
     }

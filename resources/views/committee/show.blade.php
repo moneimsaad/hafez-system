@@ -35,7 +35,7 @@
                         @if($committee->manualJudges->isNotEmpty())
                             <div class="vstack gap-2 mb-3">
                                 @foreach($committee->manualJudges as $manualJudge)
-                                    <div class="border rounded p-2 d-flex align-items-center justify-content-between gap-2"><span>{{ $manualJudge->name }} <small class="text-muted">— حكم بالاسم فقط</small></span><form method="POST" action="{{ route('committees.manual-judges.destroy', [$committee, $manualJudge]) }}" onsubmit="return confirm('هل تريد حذف هذا الحكم؟');">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger" type="submit">حذف</button></form></div>
+                                    <div class="border rounded p-2 d-flex align-items-center justify-content-between gap-2"><span>{{ $manualJudge->name }} <small class="text-muted">— حكم بالاسم فقط</small></span><form method="POST" action="{{ route('committees.manual-judges.destroy', [$committee, $manualJudge]) }}" data-confirm="سيتم حذف الحكم بالاسم من هذه اللجنة. هل تريد المتابعة؟" data-confirm-title="تأكيد حذف الحكم">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger" type="submit">حذف</button></form></div>
                                 @endforeach
                             </div>
                         @else
@@ -47,14 +47,14 @@
                         </form>
                     </section>
                     <section>
-                        <h3 class="h6">ربط حكم بحساب المنصة</h3>
-                        <p class="small text-muted mb-3">أدخل البريد الإلكتروني الخاص بالحكم.</p>
+                        <h3 class="h6 d-flex align-items-center gap-2">ربط حكم بحساب المنصة <span class="badge text-bg-warning">قيد التطوير</span></h3>
+                        <p class="small text-muted mb-3">هذه الميزة قيد التطوير وستكون متاحة قريبًا.</p>
                         <form method="POST" action="{{ route('committees.assign-judges', $committee) }}" novalidate data-hafez-submit>
                             @csrf
                             <label class="form-label" for="judge-email">البريد الإلكتروني للحكم</label>
                             <div class="hafez-inline-form d-flex flex-wrap gap-2">
-                                <input id="judge-email" name="judge_email" type="email" class="form-control flex-grow-1 @error('judge_email') is-invalid @enderror" value="{{ old('judge_email') }}" placeholder="judge@example.com" maxlength="255" required>
-                                <button class="btn btn-success" type="submit">إضافة الحكم</button>
+                                <input id="judge-email" name="judge_email" type="email" class="form-control flex-grow-1 @error('judge_email') is-invalid @enderror" value="{{ old('judge_email') }}" placeholder="judge@example.com" maxlength="255" required @disabled(! $platformJudgeLinkingEnabled)>
+                                <button class="btn btn-success" type="submit" @disabled(! $platformJudgeLinkingEnabled)>إضافة الحكم</button>
                             </div>
                             @error('judge_email')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                         </form>

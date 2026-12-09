@@ -145,7 +145,11 @@ it('rejects attaching an already assigned level and points competition CTAs to t
     CompetitionLevelAssignment::create(['competition_id' => $competition->id, 'competition_level_id' => $level->id, 'min_age' => 10, 'max_age' => 18, 'total_score' => 100, 'passing_score' => 50]);
     CompetitionBranch::create(['competition_id' => $competition->id, 'competition_level_id' => $level->id, 'name' => $level->name, 'memorization_amount' => $level->memorization_amount, 'min_age' => 10, 'max_age' => 18, 'total_score' => 100, 'passing_score' => 50]);
 
-    $this->actingAs($owner)->get(route('competitions.levels.add-existing', $competition))->assertDontSee('Assigned Level');
+    $this->actingAs($owner)->get(route('competitions.levels.add-existing', $competition))
+        ->assertSee('Assigned Level')
+        ->assertSee('مرتبط بالفعل')
+        ->assertSee('value="'.$level->id.'"', false)
+        ->assertSee('disabled', false);
     $this->from(route('competitions.levels.add-existing', $competition))->post(route('competitions.levels.store-existing', $competition), [
         'competition_id' => $competition->id, 'competition_level_id' => $level->id,
         'min_age' => 10, 'max_age' => 18, 'total_score' => 100, 'passing_score' => 50,

@@ -3,10 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Models\CommitteeJudge;
+use App\Models\CommitteeStudent;
 use App\Models\CompetitionBranch;
 use App\Models\Evaluation;
 use App\Models\Registration;
-use App\Models\CommitteeStudent;
 use App\Services\CompetitionScoringRulesService;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -47,6 +47,10 @@ class StoreEvaluationRequest extends FormRequest
         $validator->after(function ($validator): void {
             $registration = Registration::query()->whereKey($this->integer('registration_id'))->first();
             $branch = CompetitionBranch::query()->with('competition')->whereKey($this->integer('branch_id'))->first();
+
+            if ($registration && $registration->result()->exists()) {
+                $validator->errors()->add('registration_id', 'لا يمكن تعديل التقييم بعد توليد النتيجة النهائية للطالب.');
+            }
 
             if ($registration && ($registration->student_id !== $this->integer('student_id')
                 || $registration->competition_id !== $this->integer('competition_id')
@@ -95,7 +99,9 @@ class StoreEvaluationRequest extends FormRequest
                 if (! $owner && (! $assigned || $this->integer('judge_id') !== $this->user()->id)) {
                     $validator->errors()->add('judge_id', 'يمكنك تقييم الطلاب المسندين إلى لجنتك فقط.');
                 }
-                if (! $member) $validator->errors()->add('registration_id', 'لا يمكن تقييم طالب غير مسند إلى لجنة.');
+                if (! $member) {
+                    $validator->errors()->add('registration_id', 'لا يمكن تقييم طالب غير مسند إلى لجنة.');
+                }
             }
         });
     }

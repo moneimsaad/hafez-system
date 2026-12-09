@@ -12,13 +12,24 @@
         </div>
     </x-slot>
     <div class="container-fluid hafez-dashboard-page py-4 px-3 px-lg-4">
+        @if(auth()->user()->role === 'Platform Admin' && $platform)
+            <section aria-label="إحصاءات المنصة" class="row g-3 mb-4">
+                @foreach([['users','إجمالي الحسابات'],['active_users','الحسابات النشطة'],['suspended_users','الحسابات الموقوفة'],['verified_users','البريد المؤكد'],['competitions','المسابقات'],['open_competitions','مفتوحة للتسجيل'],['ongoing_competitions','جارية'],['completed_competitions','مكتملة'],['registrations','التسجيلات'],['certificates','الشهادات']] as [$key,$label])
+                    <div class="col-6 col-xl-3"><x-dashboard.stat-card :label="$label" :value="$platform[$key]" icon="competition" /></div>
+                @endforeach
+            </section>
+            <div class="row g-4 mb-4">
+                <section class="col-12 col-xl-6" aria-labelledby="recent-users-title"><div class="card hafez-card border-0 h-100"><div class="card-body p-4"><div class="d-flex justify-content-between"><h2 id="recent-users-title" class="h5">أحدث الحسابات</h2><a href="{{ route('users.index') }}">إدارة المستخدمين</a></div>@forelse($recentUsers as $recentUser)<div class="d-flex justify-content-between border-bottom py-2"><a href="{{ route('users.show',$recentUser) }}">{{ $recentUser->name }}</a><span class="text-muted small">{{ $recentUser->created_at?->format('Y-m-d') }}</span></div>@empty<p class="text-muted">لا توجد حسابات بعد.</p>@endforelse</div></div></section>
+                <section class="col-12 col-xl-6" aria-labelledby="recent-competitions-title"><div class="card hafez-card border-0 h-100"><div class="card-body p-4"><h2 id="recent-competitions-title" class="h5">أحدث المسابقات</h2>@forelse($recentCompetitions as $recentCompetition)<div class="d-flex justify-content-between border-bottom py-2"><span>{{ $recentCompetition->title }}</span><span class="text-muted small">{{ $recentCompetition->creator?->name }} · {{ $recentCompetition->created_at?->format('Y-m-d') }}</span></div>@empty<p class="text-muted">لا توجد مسابقات بعد.</p>@endforelse</div></div></section>
+            </div>
+        @endif
         @if(auth()->user()->role === 'User')
             @php
                 $organizerCompetitions = auth()->user()->competitions()->withCount('competitionBranches')->get();
                 $statusService = app(\App\Services\CompetitionStatusService::class);
                 $organizerStatuses = $organizerCompetitions->mapWithKeys(fn ($item) => [$item->id => $statusService->displayStatus($item)]);
             @endphp
-            <div class="row g-3 mb-4 hafez-dashboard-primary-stats"><div class="col-6 col-xl-3"><x-dashboard.stat-card label="إجمالي المسابقات" :value="$organizerCompetitions->count()" icon="competition" /></div><div class="col-6 col-xl-3"><x-dashboard.stat-card label="مسابقات تحتاج إعداد" :value="$organizerStatuses->filter(fn($status) => $status === 'غير جاهزة')->count()" icon="settings" /></div><div class="col-6 col-xl-3"><x-dashboard.stat-card label="مسابقات مفتوحة" :value="$organizerStatuses->filter(fn($status) => $status === 'مفتوح للتسجيل')->count()" icon="registrations" /></div><div class="col-6 col-xl-3"><x-dashboard.stat-card label="تسجيلات مفتوحة" :value="$organizerCompetitions->filter(fn($item) => $statusService->isRegistrationOpen($item))->count()" icon="registrations" /></div></div>
+            <div class="row g-3 mb-4 hafez-dashboard-primary-stats"><div class="col-6 col-xl-3"><x-dashboard.stat-card label="إجمالي المسابقات" :value="$organizerCompetitions->count()" icon="competition" /></div><div class="col-6 col-xl-3"><x-dashboard.stat-card label="مسابقات تحتاج إعداد" :value="$organizerStatuses->filter(fn($status) => $status === 'غير جاهزة')->count()" icon="settings" /></div><div class="col-6 col-xl-3"><x-dashboard.stat-card label="مسابقات منشورة" :value="$organizerCompetitions->filter(fn($item) => app(\App\Services\CompetitionLifecycleService::class)->isPubliclyVisible($item))->count()" icon="competition" /></div><div class="col-6 col-xl-3"><x-dashboard.stat-card label="التسجيل متاح الآن" :value="$organizerCompetitions->filter(fn($item) => $statusService->isRegistrationOpen($item))->count()" icon="registrations" /></div></div>
         @endif
         @php
         $cards = auth()->user()->role === 'Platform Admin'

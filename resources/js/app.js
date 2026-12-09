@@ -11,7 +11,139 @@ window.bootstrap = bootstrap;
 
 Alpine.start();
 
+const certificateFitProperties = [
+    'font-size',
+    'line-height',
+    'margin-top',
+    'margin-bottom',
+    'padding-top',
+    'padding-bottom',
+];
+
+function resetCertificateFit(sheet) {
+    sheet.classList.remove('certificate-sheet--content-fit');
+    sheet.querySelectorAll('.certificate-sheet__body-content > *').forEach((element) => {
+        certificateFitProperties.forEach((property) => {
+            element.style.removeProperty(`--certificate-fit-${property.replaceAll('-', '-')}`);
+        });
+    });
+}
+
+function fitCertificateContent(sheet) {
+    const body = sheet.querySelector('.certificate-sheet__body');
+    const content = sheet.querySelector('.certificate-sheet__body-content');
+    const footer = sheet.querySelector('.certificate-sheet__meta');
+    if (!body || !content || !footer) return false;
+
+    resetCertificateFit(sheet);
+
+    const textBlocks = [...content.children];
+    const baseStyles = textBlocks.map((element) => {
+        const style = getComputedStyle(element);
+        return {
+            fontSize: parseFloat(style.fontSize),
+            lineHeight: parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2,
+            marginTop: parseFloat(style.marginTop) || 0,
+            marginBottom: parseFloat(style.marginBottom) || 0,
+            paddingTop: parseFloat(style.paddingTop) || 0,
+            paddingBottom: parseFloat(style.paddingBottom) || 0,
+        };
+    });
+    const gap = Math.max(18, parseFloat(getComputedStyle(sheet).fontSize) * 1.25);
+    const initialBody = body.getBoundingClientRect();
+    const initialFooter = footer.getBoundingClientRect();
+    if (initialBody.bottom + gap <= initialFooter.top) return false;
+
+    sheet.classList.add('certificate-sheet--content-fit');
+    const availableHeight = footer.getBoundingClientRect().top - body.getBoundingClientRect().top - gap;
+    if (availableHeight <= 0) return true;
+
+    const applyScale = (scale) => {
+        textBlocks.forEach((element, index) => {
+            const base = baseStyles[index];
+            element.style.setProperty('--certificate-fit-font-size', `${base.fontSize * scale}px`);
+            element.style.setProperty('--certificate-fit-line-height', `${base.lineHeight * scale}px`);
+            element.style.setProperty('--certificate-fit-margin-top', `${base.marginTop * scale}px`);
+            element.style.setProperty('--certificate-fit-margin-bottom', `${base.marginBottom * scale}px`);
+            element.style.setProperty('--certificate-fit-padding-top', `${base.paddingTop * scale}px`);
+            element.style.setProperty('--certificate-fit-padding-bottom', `${base.paddingBottom * scale}px`);
+        });
+
+        return body.getBoundingClientRect().height;
+    };
+
+    if (applyScale(1) <= availableHeight) return true;
+
+    let low = 0.55;
+    let high = 1;
+    for (let iteration = 0; iteration < 12; iteration += 1) {
+        const midpoint = (low + high) / 2;
+        if (applyScale(midpoint) <= availableHeight) low = midpoint;
+        else high = midpoint;
+    }
+    applyScale(low);
+
+    return true;
+}
+
+function refreshCertificateContentFit() {
+    document.querySelectorAll('.certificate-sheet').forEach(fitCertificateContent);
+}
+
+function prepareCertificatePrintLayout() {
+    document.querySelectorAll('.certificate-sheet').forEach((sheet) => {
+        sheet.classList.add('certificate-sheet--print-measuring');
+    });
+    refreshCertificateContentFit();
+}
+
+function restoreCertificateScreenLayout() {
+    document.querySelectorAll('.certificate-sheet--print-measuring').forEach((sheet) => {
+        sheet.classList.remove('certificate-sheet--print-measuring');
+    });
+    refreshCertificateContentFit();
+}
+
+document.fonts.ready.then(() => requestAnimationFrame(refreshCertificateContentFit));
+window.addEventListener('resize', () => requestAnimationFrame(refreshCertificateContentFit));
+window.addEventListener('beforeprint', prepareCertificatePrintLayout);
+window.addEventListener('afterprint', restoreCertificateScreenLayout);
+
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-validation-summary]').forEach((summary) => {
+        const scope = summary.closest('form') || document;
+        const inlineMessages = new Set([...scope.querySelectorAll('.invalid-feedback, [data-field-error]')]
+            .map((element) => element.textContent.trim())
+            .filter(Boolean));
+        const list = summary.querySelector('[data-validation-summary-list]');
+        list?.querySelectorAll('li').forEach((item) => {
+            if (inlineMessages.has(item.textContent.trim())) item.remove();
+        });
+
+        if (list && list.children.length === 0) summary.remove();
+    });
+
+    document.querySelectorAll('form[data-focus-first-invalid]').forEach((form) => {
+        const invalidFields = [...form.querySelectorAll('.is-invalid, [aria-invalid="true"]')];
+        invalidFields.forEach((field) => field.closest('details')?.setAttribute('open', ''));
+        const invalid = invalidFields.find((field) => {
+                if (!field.matches('input, select, textarea, button, [tabindex]:not([tabindex="-1"])') || field.disabled || field.type === 'hidden') return false;
+                const visibleField = field._flatpickr?.altInput || field;
+                return visibleField.getClientRects().length > 0 && getComputedStyle(visibleField).visibility !== 'hidden';
+            });
+
+        if (!invalid) {
+            const summary = form.querySelector('[data-validation-summary]');
+            if (summary) requestAnimationFrame(() => summary.focus({preventScroll: false}));
+            return;
+        }
+        const target = invalid._flatpickr?.altInput || invalid;
+        requestAnimationFrame(() => {
+            target.scrollIntoView({behavior: 'smooth', block: 'center', inline: 'nearest'});
+            target.focus({preventScroll: true});
+        });
+    });
+
     const sidebarToggle = document.querySelector('[data-sidebar-toggle]');
     const appShell = document.body;
     if (sidebarToggle && window.matchMedia('(min-width: 992px)').matches) {
@@ -30,16 +162,119 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.querySelectorAll('[data-hafez-date]').forEach((element) => {
         const datetime = element.dataset.hafezDate === 'datetime';
-        flatpickr(element, {
+        const picker = flatpickr(element, {
             locale: Arabic,
             enableTime: datetime,
             time_24hr: true,
             dateFormat: datetime ? 'Y-m-d\\TH:i' : 'Y-m-d',
             altInput: true,
             altFormat: datetime ? 'd/m/Y - H:i' : 'd/m/Y',
-            allowInput: false,
+            allowInput: true,
         });
+
+        if (picker.altInput) {
+            picker.altInput.id = `${element.id}-display`;
+            picker.altInput.setAttribute('aria-describedby', element.getAttribute('aria-describedby') || '');
+            picker.altInput.setAttribute('autocomplete', 'off');
+            [...(element.labels || [])].forEach((label) => { label.htmlFor = picker.altInput.id; });
+        }
     });
+
+    const confirmationDialog = document.querySelector('[data-hafez-confirm-dialog]');
+    if (confirmationDialog?.showModal) {
+        const title = confirmationDialog.querySelector('[data-hafez-confirm-title]');
+        const message = confirmationDialog.querySelector('[data-hafez-confirm-message]');
+        const cancelButton = confirmationDialog.querySelector('[data-hafez-confirm-cancel]');
+        const acceptButton = confirmationDialog.querySelector('[data-hafez-confirm-accept]');
+        let resolveConfirmation = null;
+        let returnFocus = null;
+
+        window.hafezConfirm = ({title: dialogTitle = 'هل تريد المتابعة؟', message: dialogMessage, confirmLabel = 'تأكيد', tone = 'success'} = {}) => new Promise((resolve) => {
+            if (confirmationDialog.open) {
+                resolve(false);
+                return;
+            }
+
+            returnFocus = document.activeElement;
+            resolveConfirmation = resolve;
+            title.textContent = dialogTitle;
+            message.textContent = dialogMessage || '';
+            acceptButton.textContent = confirmLabel;
+            acceptButton.className = `btn btn-${tone}`;
+            confirmationDialog.showModal();
+            cancelButton.focus();
+        });
+
+        const finishConfirmation = (accepted) => {
+            if (!confirmationDialog.open) return;
+            confirmationDialog.close(accepted ? 'confirm' : 'cancel');
+        };
+
+        cancelButton.addEventListener('click', () => finishConfirmation(false));
+        acceptButton.addEventListener('click', () => finishConfirmation(true));
+        confirmationDialog.addEventListener('close', () => {
+            resolveConfirmation?.(confirmationDialog.returnValue === 'confirm');
+            resolveConfirmation = null;
+            returnFocus?.focus?.();
+            returnFocus = null;
+        });
+
+        document.addEventListener('submit', async (event) => {
+            const form = event.target;
+            if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm')) return;
+
+            if (form.dataset.confirmSubmitted === 'true') {
+                event.preventDefault();
+                return;
+            }
+            if (form.dataset.confirmAccepted === 'true') {
+                delete form.dataset.confirmAccepted;
+                form.dataset.confirmSubmitted = 'true';
+                return;
+            }
+
+            event.preventDefault();
+            if (form.dataset.confirmPending === 'true') return;
+            form.dataset.confirmPending = 'true';
+            const confirmed = await window.hafezConfirm({
+                title: form.dataset.confirmTitle || 'تأكيد الإجراء',
+                message: form.dataset.confirm,
+                confirmLabel: form.dataset.confirmLabel || 'تأكيد',
+                tone: form.dataset.confirmTone || 'danger',
+            });
+            delete form.dataset.confirmPending;
+            if (!confirmed) return;
+
+            form.dataset.confirmAccepted = 'true';
+            if (event.submitter?.matches('[data-submit-loading]')) {
+                event.submitter.disabled = true;
+            }
+            if (event.submitter) form.requestSubmit(event.submitter);
+            else form.requestSubmit();
+        }, true);
+
+        document.addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-confirm-action]');
+            if (!(button instanceof HTMLButtonElement)) return;
+            const form = button.form;
+            if (!form) return;
+            event.preventDefault();
+            if (button.dataset.confirmPending === 'true' || button.dataset.confirmSubmitted === 'true') return;
+
+            button.dataset.confirmPending = 'true';
+            const confirmed = await window.hafezConfirm({
+                title: button.dataset.confirmTitle || 'تأكيد الإجراء',
+                message: button.dataset.confirmAction,
+                confirmLabel: button.dataset.confirmLabel || 'تأكيد',
+                tone: button.dataset.confirmTone || 'danger',
+            });
+            delete button.dataset.confirmPending;
+            if (!confirmed) return;
+
+            button.dataset.confirmSubmitted = 'true';
+            form.requestSubmit(button);
+        }, true);
+    }
 
     document.querySelectorAll('form[data-hafez-submit]').forEach((form) => {
         form.addEventListener('submit', (event) => {
@@ -256,5 +491,134 @@ document.addEventListener('DOMContentLoaded', () => {
         }));
         edit?.addEventListener('click', () => { setLocked(false); edit.classList.add('d-none'); cancel.classList.remove('d-none'); status.textContent = 'جاري التعديل'; });
         cancel?.addEventListener('click', () => { inputs.forEach((input, index) => { input.value = saved[index]; }); setLocked(true); edit.classList.remove('d-none'); cancel.classList.add('d-none'); status.textContent = 'تم الحفظ'; error.textContent = ''; });
+    });
+
+    document.querySelectorAll('[data-certificate-export]').forEach((button) => {
+        button.addEventListener('click', async () => {
+            const sheet = document.querySelector('.certificate-sheet');
+            const status = button.parentElement?.querySelector('[data-certificate-export-status]');
+            const certificateNumber = button.dataset.certificateNumber || '';
+            const displayCopy = button.dataset.certificateDisplayCopy === 'true';
+            const safeName = certificateNumber.replace(/[^A-Za-z0-9_-]/g, '') + (displayCopy ? '-display-copy' : '');
+            if (!sheet || !safeName) {
+                if (status) status.textContent = 'تعذر تجهيز بيانات الشهادة للتنزيل.';
+                return;
+            }
+
+            button.disabled = true;
+            if (status) status.textContent = 'يتم تجهيز الشهادة بجودة عالية...';
+            let canvas;
+            try {
+                const [{default: html2canvas}, {jsPDF}] = await Promise.all([
+                    import('html2canvas'),
+                    import('jspdf'),
+                ]);
+
+                await document.fonts.ready;
+                const textWalker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+                const textElements = new Set();
+                let textNode;
+                while ((textNode = textWalker.nextNode())) {
+                    if (textNode.nodeValue?.trim()) textElements.add(textNode.parentElement);
+                }
+                const fontRequests = new Map();
+                for (const node of textElements) {
+                    const style = getComputedStyle(node);
+                    const request = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+                    if (!fontRequests.has(request)) fontRequests.set(request, node.textContent || 'شهادة حافظ');
+                }
+                await Promise.all([...fontRequests].map(([font, sample]) => document.fonts.load(font, sample)));
+
+                await Promise.all([...sheet.querySelectorAll('img')].map(async (image) => {
+                    if (image.complete && image.naturalWidth > 0) {
+                        await image.decode?.().catch(() => {});
+                        return;
+                    }
+                    await new Promise((resolve, reject) => {
+                        image.addEventListener('load', resolve, {once: true});
+                        image.addEventListener('error', reject, {once: true});
+                    });
+                }));
+                await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+                const sheetWidth = 1120;
+                const sheetHeight = sheetWidth / 1.414;
+                canvas = await html2canvas(sheet, {
+                    backgroundColor: '#ffffff',
+                    scale: 3508 / sheetWidth,
+                    width: sheetWidth,
+                    height: sheetHeight,
+                    windowWidth: 1280,
+                    windowHeight: 1000,
+                    useCORS: true,
+                    allowTaint: false,
+                    imageTimeout: 15000,
+                    logging: false,
+                    onclone: (clonedDocument) => {
+                        const clonedSheet = clonedDocument.querySelector('.certificate-sheet');
+                        if (!clonedSheet) return;
+                        resetCertificateFit(clonedSheet);
+                        Object.assign(clonedSheet.style, {
+                            width: `${sheetWidth}px`,
+                            minWidth: `${sheetWidth}px`,
+                            maxWidth: `${sheetWidth}px`,
+                            height: `${sheetHeight}px`,
+                            minHeight: '0',
+                            maxHeight: `${sheetHeight}px`,
+                            aspectRatio: '1.414 / 1',
+                            boxSizing: 'border-box',
+                            overflow: 'visible',
+                            margin: '0 auto',
+                        });
+                        const arabicText = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/u;
+                        const textWalker = clonedDocument.createTreeWalker(clonedSheet, NodeFilter.SHOW_TEXT);
+                        const textElements = new Set();
+                        let textNode;
+                        while ((textNode = textWalker.nextNode())) {
+                            if (textNode.nodeValue?.trim()) textElements.add(textNode.parentElement);
+                        }
+                        textElements.forEach((node) => {
+                            const text = node.textContent || '';
+                            if (!arabicText.test(text)) return;
+                            node.style.setProperty('letter-spacing', '0', 'important');
+                            node.style.setProperty('word-spacing', 'normal', 'important');
+                            node.style.setProperty('direction', 'rtl', 'important');
+                        });
+                        clonedSheet.querySelectorAll('*').forEach((node) => {
+                            if (arabicText.test(node.textContent || '')) {
+                                node.style.setProperty('letter-spacing', '0', 'important');
+                                node.style.setProperty('word-spacing', 'normal', 'important');
+                            }
+                        });
+                        clonedSheet.querySelectorAll('.certificate-sheet__number strong').forEach((node) => {
+                            node.style.setProperty('white-space', 'normal', 'important');
+                            node.style.setProperty('overflow-wrap', 'anywhere', 'important');
+                            node.style.setProperty('word-break', 'break-word', 'important');
+                        });
+                        fitCertificateContent(clonedSheet);
+                    },
+                });
+
+                const pdf = new jsPDF({orientation: 'landscape', unit: 'mm', format: 'a4', compress: true});
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+                const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
+                const imageWidth = canvas.width * ratio;
+                const imageHeight = canvas.height * ratio;
+                const image = canvas.toDataURL('image/jpeg', 0.98);
+                pdf.addImage(image, 'JPEG', (pageWidth - imageWidth) / 2, (pageHeight - imageHeight) / 2, imageWidth, imageHeight, undefined, 'FAST');
+                pdf.save(`${safeName}.pdf`);
+                if (status) status.textContent = 'تم تنزيل الشهادة.';
+            } catch (error) {
+                console.error('Certificate PDF export failed.', error);
+                if (status) status.textContent = 'تعذر إنشاء PDF. أعد المحاولة أو استخدم الطباعة.';
+            } finally {
+                if (canvas) {
+                    canvas.width = 0;
+                    canvas.height = 0;
+                }
+                button.disabled = false;
+            }
+        });
     });
 });

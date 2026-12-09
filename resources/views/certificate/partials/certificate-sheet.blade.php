@@ -1,44 +1,48 @@
 @php
-    $branchName = trim((string) $certificate->competitionBranch?->name);
-    $branchScope = trim((string) ($certificate->competitionBranch?->memorization_amount ?: $certificate->competitionBranch?->description));
-    $achievementPercentage = (float) ($certificate->result?->percentage ?? 0) > 75
-        ? rtrim(rtrim(number_format((float) $certificate->result->percentage, 2, '.', ''), '0'), '.')
-        : null;
+    $formatCertificateText = $certificateTextFormatter ?? static fn (?string $text): string => (string) $text;
+    $certificateLogo = $certificateLogoSrc ?? asset('brand/hafez-system-approved-lockup.jpg');
 @endphp
 
-<article class="certificate-sheet" aria-label="شهادة تقدير">
+<article class="certificate-sheet certificate-sheet--{{ $certificateSurface ?? 'screen' }}{{ $presentation->dense ? ' certificate-sheet--dense' : '' }}{{ $presentation->ultraDense ? ' certificate-sheet--ultra-dense' : '' }}" aria-label="{{ $formatCertificateText('شهادة تقدير') }}">
+    <div class="certificate-sheet__pattern" aria-hidden="true"></div>
     <div class="certificate-sheet__corner certificate-sheet__corner--top" aria-hidden="true"></div>
     <div class="certificate-sheet__corner certificate-sheet__corner--bottom" aria-hidden="true"></div>
-    <div class="certificate-sheet__pattern" aria-hidden="true"></div>
-
-    <header class="certificate-sheet__brand">
-        <strong class="certificate-sheet__brand-en">Hafez System</strong>
-        <small class="certificate-sheet__brand-ar">منصة إدارة مسابقات حفظ القرآن الكريم</small>
+    <header class="certificate-sheet__brand" style="display:flex; justify-content:space-between; align-items:center; direction:rtl; width:100%;">
+        <img class="certificate-sheet__brand-lockup certificate-sheet__brand-logo" src="{{ $certificateLogo }}" alt="سيستم حافظ | Hafez System" style="flex:0 0 auto;">
+        <span class="certificate-sheet__brand-ar" style="width:auto; flex:0 0 auto; text-align:left; direction:rtl;">{{ $formatCertificateText('منصة إدارة مسابقات حفظ القرآن الكريم') }}</span>
     </header>
 
     <section class="certificate-sheet__title-zone">
-        <p class="certificate-sheet__eyebrow">شهادة رسمية</p>
+        <p class="certificate-sheet__eyebrow">{{ $formatCertificateText('شهادة رسمية') }}</p>
         <div class="certificate-sheet__title-rule" aria-hidden="true"><span></span></div>
-        <h2>شهادة تقدير</h2>
+        <h2>{{ $formatCertificateText($presentation->certificateTitle) }}</h2>
         <div class="certificate-sheet__title-rule" aria-hidden="true"><span></span></div>
     </section>
 
-    <section class="certificate-sheet__body">
-        <p class="certificate-sheet__issuer">تتقدم <strong>«{{ $organizationName }}»</strong> بخالص التقدير والاعتزاز إلى</p>
-        <h3 class="certificate-sheet__student" dir="auto">{{ $certificate->student?->full_name }}</h3>
-        <p class="certificate-sheet__recognition">تقديراً لمشاركةٍ متميزة وجهودٍ مباركة في</p>
-        <p class="certificate-sheet__competition">{{ $certificate->competition?->title }}</p>
-        @if($branchName || $branchScope)
-            <p class="certificate-sheet__level">{{ $branchName }}@if($branchName && $branchScope) <span aria-hidden="true">—</span> @endif{{ $branchScope }}</p>
-        @endif
-        @if($achievementPercentage !== null)
-            <p class="certificate-sheet__achievement">وقد تحققت نسبة <strong dir="ltr">{{ $achievementPercentage }}%</strong>، تقديراً للأداء المتميز في المسابقة.</p>
-        @endif
-    </section>
+    <main class="certificate-sheet__body">
+        <div class="certificate-sheet__body-content">
+            <p class="certificate-sheet__issuer">{{ $formatCertificateText('تتقدم') }} <strong>«{{ $formatCertificateText($presentation->organizationName) }}»</strong> {{ $formatCertificateText('بخالص التقدير والاعتزاز إلى') }}</p>
+            <h3 class="certificate-sheet__student">@foreach($presentation->studentLines as $line)@if(!$loop->first)<br>@endif{{ $formatCertificateText($line) }}@endforeach</h3>
+            <p class="certificate-sheet__recognition">{{ $formatCertificateText('تقديراً لمشاركةٍ متميزة وجهودٍ مباركة في') }}</p>
+            <p class="certificate-sheet__competition">{{ $formatCertificateText($presentation->competitionTitle) }}</p>
+            @if($presentation->levelLabel !== '')
+                <p class="certificate-sheet__level">{{ $formatCertificateText($presentation->levelLabel) }}</p>
+            @endif
+            @if($presentation->achievementPercentage !== null)
+                <p class="certificate-sheet__achievement">{{ $formatCertificateText('وقد تحققت نسبة') }} <strong dir="ltr">{{ $formatCertificateText($presentation->achievementPercentage.'%') }}</strong>{{ $formatCertificateText('، تقديراً للأداء المتميز في المسابقة.') }}</p>
+            @endif
+        </div>
+    </main>
 
     <footer class="certificate-sheet__meta">
-        <div class="certificate-sheet__number"><small>رقم الشهادة</small><strong dir="ltr">{{ $certificate->certificate_number }}</strong></div>
-        <div class="certificate-sheet__footer-center"><p>مع أطيب الأمنيات بمزيد من التوفيق والتميّز مع كتاب الله.</p><small>تاريخ الإصدار</small><strong>{{ optional($certificate->issued_at)->format('Y-m-d') }}</strong></div>
-        <div class="certificate-sheet__qr"><img src="{{ $qrDataUri }}" alt="رمز QR للتحقق من صحة الشهادة"><small>امسح للتحقق من صحة الشهادة</small></div>
+        <table role="presentation" dir="ltr"><tbody><tr>
+            @if($presentation->showQr)
+                <td class="certificate-sheet__qr"><img src="{{ $presentation->qrDataUri }}" alt="QR Code"><small>{{ $formatCertificateText('امسح للتحقق من صحة الشهادة') }}</small></td>
+            @else
+                <td class="certificate-sheet__qr certificate-sheet__qr--empty"></td>
+            @endif
+            <td class="certificate-sheet__footer-center"><p>{{ $formatCertificateText('مع أطيب الأمنيات بمزيد من التوفيق والتميّز مع كتاب الله.') }}</p><small>{{ $formatCertificateText('تاريخ الإصدار') }}</small><strong>{{ $presentation->issuedAt->format('Y-m-d') }}</strong></td>
+            <td class="certificate-sheet__number"><small>{{ $formatCertificateText('رقم الشهادة') }}</small><strong>{{ $formatCertificateText($presentation->certificateNumber) }}</strong></td>
+        </tr></tbody></table>
     </footer>
 </article>

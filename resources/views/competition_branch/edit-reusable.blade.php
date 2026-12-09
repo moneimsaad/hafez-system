@@ -15,6 +15,18 @@
                     <div class="col-md-6"><x-ui.text-input name="default_total_score" label="الدرجة الكلية" type="number" min="0" step="0.01" :value="old('default_total_score', $competitionLevel->default_total_score)" :required="false" /></div>
                     <div class="col-md-6"><x-ui.text-input name="default_passing_score" label="درجة النجاح" type="number" min="0" step="0.01" :value="old('default_passing_score', $competitionLevel->default_passing_score)" :required="false" /></div>
                 </div></section>
+                <section class="mt-4">
+                    <h2 class="h5 text-success border-bottom pb-2 mb-2">المسابقات المرتبطة بهذا المستوى</h2>
+                    <p class="text-muted small mb-3">اختر المسابقات التي يظهر فيها المستوى. تبقى التسجيلات والتقييمات والنتائج مرتبطة بفرع كل مسابقة.</p>
+                    @if($competitions->isNotEmpty())
+                        @include('competition_branch.partials.competition-picker')
+                        @if(collect(['default_min_age', 'default_max_age', 'default_total_score', 'default_passing_score'])->contains(fn ($key) => $competitionLevel->{$key} === null))
+                            <p class="text-muted small mt-2 mb-0">لإضافة مسابقة جديدة، أكمل الأعمار والدرجات الافتراضية أعلاه أولًا.</p>
+                        @endif
+                    @else
+                        <p class="text-muted small mb-0">لا توجد مسابقات تملكها لربط المستوى بها.</p>
+                    @endif
+                </section>
             </div>
             <div class="card-footer bg-transparent border-0 px-4 pb-4"><button class="btn btn-success">حفظ التعديلات</button></div>
         </form>

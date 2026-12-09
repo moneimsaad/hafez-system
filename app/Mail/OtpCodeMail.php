@@ -3,10 +3,11 @@
 namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -14,6 +15,8 @@ use Throwable;
 class OtpCodeMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
+
+    private const BRAND_NAME = 'نظام حافظ | Hafez System';
 
     public int $tries = 3;
 
@@ -31,9 +34,10 @@ class OtpCodeMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
+            from: new Address(config('mail.from.address'), self::BRAND_NAME),
             subject: $this->purpose === 'registration'
-                ? 'رمز تفعيل حسابك في '.config('app.name')
-                : 'رمز إعادة تعيين كلمة المرور في '.config('app.name'),
+                ? 'رمز تفعيل حسابك في نظام حافظ'
+                : 'رمز إعادة تعيين كلمة المرور في نظام حافظ',
         );
     }
 
@@ -46,7 +50,8 @@ class OtpCodeMail extends Mailable implements ShouldQueue
                 'code' => $this->code,
                 'purpose' => $this->purpose,
                 'expiresMinutes' => config('otp.expires_minutes'),
-                'brandName' => config('app.name', 'Hafez System'),
+                'brandName' => self::BRAND_NAME,
+                'logoUrl' => url('brand/hafez-system-approved-lockup.jpg'),
             ],
         );
     }

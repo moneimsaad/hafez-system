@@ -78,6 +78,59 @@ class CompetitionStatusService
         }
 
         $now = Carbon::now();
+
         return $now->between($competition->registration_start_date, $competition->registration_end_date);
+    }
+
+    /** @return array{label: string, message: string, tone: string, is_open: bool} */
+    public function registrationAvailability(Competition $competition): array
+    {
+        if (! $this->isReady($competition)) {
+            return ['label' => 'غير جاهزة', 'message' => 'لم تكتمل إعدادات المسابقة ومواعيدها بعد.', 'tone' => 'secondary', 'is_open' => false];
+        }
+
+        $legacyStatus = strtolower(trim((string) $competition->status));
+        $state = $this->lifecycle->state($competition);
+        $notAllowed = null;
+
+        if ($this->lifecycle->isLegacyStatus($competition)) {
+            $notAllowed = match ($legacyStatus) {
+                'closed' => ['التسجيل مغلق إدارياً', 'أغلق المنظم التسجيل لهذه المسابقة.'],
+                'suspended' => ['المسابقة موقوفة', 'أوقف المنظم هذه المسابقة مؤقتاً.'],
+                'archived' => ['المسابقة مؤرشفة', 'هذه المسابقة مؤرشفة ولا تستقبل طلبات جديدة.'],
+                'finished' => ['المسابقة مكتملة', 'اكتملت المسابقة ولا تستقبل طلبات جديدة.'],
+                default => null,
+            };
+        } else {
+            $notAllowed = match ($state) {
+                CompetitionLifecycleService::DRAFT => ['المسابقة غير منشورة', 'لا يمكن التسجيل قبل نشر المسابقة.'],
+                CompetitionLifecycleService::PUBLISHED => ['لم يُفتح التسجيل بعد', 'لم يفتح المنظم التسجيل لهذه المسابقة بعد.'],
+                CompetitionLifecycleService::REGISTRATION_CLOSED => ['التسجيل مغلق إدارياً', 'أغلق المنظم التسجيل لهذه المسابقة.'],
+                CompetitionLifecycleService::EVALUATION => ['المسابقة في مرحلة التقييم', 'انتهى استقبال التسجيلات وبدأ تقييم المشاركين.'],
+                CompetitionLifecycleService::RESULTS_PUBLISHED => ['النتائج منشورة', 'انتهى التسجيل وأُعلنت النتائج.'],
+                CompetitionLifecycleService::COMPLETED => ['المسابقة مكتملة', 'اكتملت المسابقة ولا تستقبل طلبات جديدة.'],
+                default => null,
+            };
+        }
+
+        if ($notAllowed !== null) {
+            return ['label' => $notAllowed[0], 'message' => $notAllowed[1], 'tone' => in_array($state, [CompetitionLifecycleService::EVALUATION, CompetitionLifecycleService::RESULTS_PUBLISHED, CompetitionLifecycleService::COMPLETED], true) ? 'secondary' : 'warning', 'is_open' => false];
+        }
+
+        $now = Carbon::now();
+        if ($now->lt($competition->registration_start_date)) {
+            return [
+                'label' => 'يفتح التسجيل قريباً',
+                'message' => 'يفتح التسجيل يوم '.$competition->registration_start_date->format('Y-m-d').' الساعة '.$competition->registration_start_date->format('H:i').'.',
+                'tone' => 'warning',
+                'is_open' => false,
+            ];
+        }
+
+        if ($now->gt($competition->registration_end_date)) {
+            return ['label' => 'انتهت فترة التسجيل', 'message' => 'انتهت فترة التسجيل في هذه المسابقة.', 'tone' => 'secondary', 'is_open' => false];
+        }
+
+        return ['label' => 'مفتوح للتسجيل', 'message' => 'التسجيل متاح الآن حتى '.$competition->registration_end_date->format('Y-m-d').' الساعة '.$competition->registration_end_date->format('H:i').'.', 'tone' => 'success', 'is_open' => true];
     }
 }

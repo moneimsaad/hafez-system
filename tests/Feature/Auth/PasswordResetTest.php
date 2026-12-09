@@ -126,7 +126,7 @@ test('password reset traffic cannot exhaust organizer registration requests', fu
         $this->post('/forgot-password', ['email' => 'same-address@example.test'])->assertRedirect();
     }
 
-    $this->post('/register', [
+    $this->post('/organizer/register', [
         'name' => 'Independent Organizer',
         'organization_name' => 'Independent Organization',
         'username' => 'independent_org',

@@ -35,8 +35,11 @@
         <div class="hafez-sidebar-group">
         <div class="hafez-sidebar-section">الإدارة</div>
         <a class="hafez-nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" href="{{ route('users.index') }}" aria-label="المستخدمون" @if(request()->routeIs('users.*')) aria-current="page" @endif><x-ui.sidebar-icon name="users" /><span>المستخدمون</span></a>
+        <a class="hafez-nav-link {{ request()->routeIs('platform-admin.competitions.*') ? 'active' : '' }}" href="{{ route('platform-admin.competitions.index') }}" aria-label="المسابقات" @if(request()->routeIs('platform-admin.competitions.*')) aria-current="page" @endif><x-ui.sidebar-icon name="competition" /><span>المسابقات</span></a>
+        @if(Route::has('platform-admin.articles.index'))<a class="hafez-nav-link {{ request()->routeIs('platform-admin.articles.*') ? 'active' : '' }}" href="{{ route('platform-admin.articles.index') }}" aria-label="إدارة المقالات" @if(request()->routeIs('platform-admin.articles.*')) aria-current="page" @endif><x-ui.sidebar-icon name="report" /><span>المقالات</span></a>@endif
         @if(Route::has('platform-admin.settings.edit'))
             <a class="hafez-nav-link {{ request()->routeIs('platform-admin.settings.*') ? 'active' : '' }}" href="{{ route('platform-admin.settings.edit') }}" aria-label="إعدادات المنصة" @if(request()->routeIs('platform-admin.settings.*')) aria-current="page" @endif><x-ui.sidebar-icon name="settings" /><span>إعدادات المنصة</span></a>
+            <a class="hafez-nav-link {{ request()->routeIs('platform-admin.integrations.*') ? 'active' : '' }}" href="{{ route('platform-admin.integrations.edit') }}" aria-label="التكاملات الخارجية"><x-ui.sidebar-icon name="settings" /><span>التكاملات الخارجية</span></a>
         @endif
         </div>
     @endif

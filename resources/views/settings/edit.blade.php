@@ -7,6 +7,7 @@
     </x-slot>
     <div class="container-fluid py-4 px-3 px-lg-4">
         <x-ui.alert />
+        <div class="alert alert-info d-flex justify-content-between align-items-center"><span>إعدادات Search Console وAnalytics وBing والبريد موجودة في قسم التكاملات الخارجية.</span><a class="btn btn-sm btn-outline-success" href="{{ route('platform-admin.integrations.edit') }}">فتح التكاملات الخارجية</a></div>
 <form method="POST" action="{{ route('platform-admin.settings.update') }}" class="row g-4" novalidate data-hafez-submit>
             @csrf @method('PUT')
             <div class="col-12 col-xl-6">

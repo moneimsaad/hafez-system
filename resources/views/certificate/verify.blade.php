@@ -3,7 +3,12 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>التحقق من الشهادة | Hafez System</title>
+    <x-seo-meta
+        title="التحقق من الشهادات | سيستم حافظ"
+        description="تحقق من صحة شهادة صادرة عن سيستم حافظ باستخدام رقم الشهادة. صفحة التحقق الرسمية تشرح بيانات الإصدار دون عرض نتائج الأفراد في محركات البحث."
+        canonical="/certificates/verify"
+        :robots="$state === 'initial' && !request()->query('certificate_number') ? 'index,follow' : 'noindex,follow'"
+    />
     @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
 <body class="hafez-public-shell">
@@ -29,30 +34,25 @@
             @if($state === 'found' && $certificate)
                 <section class="hafez-verification-result card border-0" aria-live="polite" aria-labelledby="verification-result-title">
                     <div class="card-body">
-                        @php
-                            $displayPercentage = $certificate->result?->percentage === null
-                                ? null
-                                : rtrim(rtrim(number_format((float) $certificate->result->percentage, 2, '.', ''), '0'), '.');
-                        @endphp
                         <div class="hafez-verification-success">
                             <span class="hafez-verification-check" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m5 12 4.5 4.5L19 7" /></svg></span>
                             <div><h2 id="verification-result-title">تم التحقق من الشهادة</h2><span class="visually-hidden">شهادة صحيحة</span><p>هذه الشهادة مسجلة وصادرة من خلال Hafez System.</p></div>
                         </div>
                         <dl class="hafez-verification-grid">
                             <div class="hafez-verification-item hafez-verification-item--number"><dt>رقم الشهادة</dt><dd dir="ltr">{{ $certificate->certificate_number }}</dd></div>
-                            <div class="hafez-verification-item hafez-verification-item--student"><dt>الطالب</dt><dd dir="auto">{{ $certificate->student?->full_name }}</dd></div>
-                            <div class="hafez-verification-item"><dt>المسابقة</dt><dd>{{ $certificate->competition?->title }}</dd></div>
-                            <div class="hafez-verification-item"><dt>مستوى المسابقة</dt><dd>{{ $certificate->competitionBranch?->name }}</dd></div>
+                            <div class="hafez-verification-item hafez-verification-item--student"><dt>الطالب</dt><dd dir="auto">{{ $presentation->studentName }}</dd></div>
+                            <div class="hafez-verification-item"><dt>المسابقة</dt><dd>{{ $presentation->competitionTitle }}</dd></div>
+                            <div class="hafez-verification-item"><dt>مستوى المسابقة</dt><dd>{{ $presentation->levelLabel }}</dd></div>
                             <div class="hafez-verification-item hafez-verification-item--performance">
                                 <dt>الأداء المحقق</dt>
                                 <dd>
                                     <span class="hafez-verification-score-value">
-                                        <strong dir="ltr">{{ $certificate->result?->final_score !== null ? $certificate->result->final_score : '—' }}</strong>
+                                        <strong dir="ltr">{{ $presentation->finalScore ?? '—' }}</strong>
                                         <span>درجة</span>
                                     </span>
-                                    @if($displayPercentage !== null)
+                                    @if($presentation->percentage !== null)
                                         <span class="hafez-verification-performance-separator" aria-hidden="true">|</span>
-                                        <span class="hafez-verification-score-percent" dir="ltr">{{ $displayPercentage }}%</span>
+                                        <span class="hafez-verification-score-percent" dir="ltr">{{ $presentation->percentage }}%</span>
                                     @endif
                                 </dd>
                             </div>

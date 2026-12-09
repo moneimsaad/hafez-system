@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\GenerateResultRequest;
 use App\Http\Requests\BulkCertificateRequest;
+use App\Http\Requests\GenerateResultRequest;
+use App\Models\Certificate;
 use App\Models\Competition;
 use App\Models\CompetitionBranch;
 use App\Models\Result;
-use App\Services\CertificateGenerationService;
-use App\Services\ResultCalculationService;
-use Illuminate\Support\Facades\Gate;
 use App\Services\AuditLogService;
+use App\Services\CertificateGenerationService;
 use App\Services\CompetitionLifecycleService;
+use App\Services\ResultCalculationService;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class ResultController extends Controller
 {
@@ -20,7 +23,7 @@ class ResultController extends Controller
         Gate::authorize('viewAny', Result::class);
         $authorizedQuery = Result::query();
         if (auth()->user()->role === 'User') {
-            $authorizedQuery->whereHas('competition', fn($competition) => $competition->where('created_by', auth()->id()));
+            $authorizedQuery->whereHas('competition', fn ($competition) => $competition->where('created_by', auth()->id()));
         }
 
         $query = (clone $authorizedQuery)->with(['competition', 'competitionBranch', 'student'])->latest('id');
@@ -50,6 +53,7 @@ class ResultController extends Controller
             ->whereHas('competitionBranches')
             ->orderBy('title')
             ->get();
+
         return view('result.index', [
             'results' => $results,
             'competitions' => Competition::query()->whereIn('id', $competitionIds)->orderBy('title')->get(),
@@ -65,6 +69,7 @@ class ResultController extends Controller
         $result->load('competition');
         Gate::authorize('view', $result);
         $result->load(['competitionBranch', 'student', 'registration', 'certificates']);
+
         return view('result.show', compact('result'));
     }
 
@@ -74,22 +79,38 @@ class ResultController extends Controller
         $competition = Competition::findOrFail($data['competition_id']);
         Gate::authorize('generate', $competition);
         $lifecycle->assertAllowsResultGeneration($competition);
-        $results = $calculator->generate($competition, (int) $data['branch_id']);
+        try {
+            $results = $calculator->generate($competition, (int) $data['branch_id']);
+        } catch (QueryException $exception) {
+            report($exception);
+
+            return back()->withErrors([
+                'generation' => 'تعذر إكمال توليد النتائج بسبب مشكلة فنية. لم تكتمل العملية؛ يرجى المحاولة لاحقًا أو التواصل مع مسؤول النظام.',
+            ]);
+        }
         foreach ($results as $result) {
             $audit->record($request->user()->id, 'generated', $result, null, null, $result->only(['competition_id', 'branch_id', 'student_id', 'registration_id', 'final_score', 'percentage', 'rank', 'result_status']));
         }
+
         return redirect()->route('results.index')->with('status', 'تم توليد '.$results->count().' نتيجة بنجاح.');
     }
 
     public function issueCertificate(Result $result, CertificateGenerationService $generator, AuditLogService $audit, CompetitionLifecycleService $lifecycle)
     {
-        Gate::authorize('generate', [\App\Models\Certificate::class, $result]);
+        Gate::authorize('generate', [Certificate::class, $result]);
         $lifecycle->assertAllowsCertificateGeneration($result->competition()->firstOrFail());
         if ($certificate = $result->certificates()->first()) {
             return redirect()->route('certificates.show', $certificate)->with('status', 'تم إصدار شهادة لهذه النتيجة مسبقاً.');
         }
-        $certificate = $generator->generate($result);
+        try {
+            $certificate = $generator->generate($result);
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return back()->withErrors(['certificate' => 'تعذر إصدار الشهادة. يرجى المحاولة مجددًا أو التواصل مع مسؤول النظام.']);
+        }
         $audit->record(request()->user()->id, 'generated', $certificate, null, null, $certificate->only(['result_id', 'certificate_number', 'file_path', 'issued_at']));
+
         return redirect()->route('certificates.show', $certificate)->with('status', 'تم إصدار الشهادة بنجاح.');
     }
 
@@ -99,10 +120,10 @@ class ResultController extends Controller
         $results = Result::query()->with(['competition', 'certificates'])->whereIn('id', $ids)->get()->keyBy('id');
         abort_if($results->count() !== count($ids), 422);
         foreach ($results as $result) {
-            Gate::authorize('generate', [\App\Models\Certificate::class, $result]);
+            Gate::authorize('generate', [Certificate::class, $result]);
             $lifecycle->assertAllowsCertificateGeneration($result->competition);
             if ($result->certificates->isNotEmpty()) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['result_ids' => 'تتضمن القائمة نتيجة تم إصدار شهادة لها مسبقاً.']);
+                throw ValidationException::withMessages(['result_ids' => 'تتضمن القائمة نتيجة تم إصدار شهادة لها مسبقاً.']);
             }
         }
 
@@ -122,7 +143,7 @@ class ResultController extends Controller
         $message = $failed > 0
             ? "تم إصدار {$issued} شهادة تقدير، وتعذر إصدار {$failed} شهادة."
             : "تم إصدار {$issued} شهادة تقدير بنجاح.";
+
         return redirect()->route('results.index', $request->except('result_ids'))->with('status', $message);
     }
-
 }

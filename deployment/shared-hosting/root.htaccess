@@ -1,0 +1,25 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Never expose Laravel internals, local credentials, package metadata or
+    # test artifacts when the archive root is used as the document root.
+    RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,NC,L]
+    RewriteRule ^(?:app|bootstrap|config|database|lang|resources|routes|vendor|tests|output|node_modules)(?:/|$) - [F,NC,L]
+    # Permit public-disk URLs (`/storage/...`) to reach public/storage after
+    # storage:link, while never exposing Laravel's private/runtime directories.
+    RewriteRule ^storage/(?:app|framework|logs)(?:/|$) - [F,NC,L]
+    RewriteRule ^(?:artisan|composer\.(?:json|lock)|phpunit\.xml|package(?:-lock)?\.json|vite\.config\.[^/]+)(?:/|$) - [F,NC,L]
+
+    # Historical certificate PDFs must only be reached through authorized
+    # application routes, even if public/storage is linked to app storage.
+    RewriteRule ^(?:storage/certificates|public/storage/certificates)(?:/|$) - [F,NC,L]
+
+    # This package layout keeps Laravel source beside public/. Route requests
+    # through Laravel's public directory when this archive root is web root.
+    # Stop rewriting once the internal request has reached public/, otherwise
+    # Apache can repeatedly prepend public/ and create an internal rewrite loop.
+    RewriteRule ^public(?:/|$) - [L]
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

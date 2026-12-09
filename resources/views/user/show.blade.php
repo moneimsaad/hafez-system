@@ -49,6 +49,8 @@
                                     <x-ui.status-badge :status="$user->status" />
                                 </div>
                             </div>
+                            <div class="col-md-6"><div class="border rounded p-3 h-100"><small class="text-muted d-block mb-1">توثيق البريد</small>{{ $user->email_verified_at ? 'مؤكد' : 'غير مؤكد' }}</div></div>
+                            <div class="col-md-6"><div class="border rounded p-3 h-100"><small class="text-muted d-block mb-1">عدد المسابقات</small>{{ $user->competitions_count }}</div></div>
                             <div class="col-12">
                                 <div class="border rounded p-3">
                                     <small class="text-muted d-block mb-1">تاريخ إنشاء الحساب</small>

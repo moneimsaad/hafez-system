@@ -28,11 +28,11 @@
                                 <x-ui.text-input name="password_confirmation" label="تأكيد كلمة المرور" type="password" :required="true" />
                             </div>
                             <div class="col-md-6">
-                                <x-ui.select-input name="role" label="نوع المستخدم" :value="'User'" :options="['User'=>'مستخدم','Platform Admin'=>'مدير المنصة']" :required="true" />
+                                <input type="hidden" name="role" value="User"><p class="hafez-form-help">يتم إنشاء حساب منظم فقط.</p>
                             </div>
                             <input type="hidden" name="status" value="active">
                             <div class="col-12">
-                                <p class="hafez-form-help mb-0">سيتم إنشاء المستخدم بحالة نشطة تلقائيًا.</p>
+                                <p class="hafez-form-help mb-0">الحساب نشط، ويظل البريد غير مؤكد إلى أن يتم التحقق منه.</p>
                             </div>
                         </div>
                     </div>

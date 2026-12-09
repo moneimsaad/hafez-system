@@ -12,6 +12,13 @@ use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('email')) {
+            $this->merge(['email' => Str::lower(trim((string) $this->input('email')))]);
+        }
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -46,8 +53,7 @@ class LoginRequest extends FormRequest
         $credentials['status'] = 'active';
 
         if (! Auth::attempt($credentials, $this->boolean('remember'))
-            || ! in_array(Auth::user()?->role, ['Platform Admin', 'User'], true)
-            || ! Auth::user()?->hasVerifiedEmail()) {
+            || ! in_array(Auth::user()?->role, ['Platform Admin', 'User'], true)) {
             Auth::logout();
             RateLimiter::hit($this->throttleKey());
 

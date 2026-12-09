@@ -5,7 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ app(\App\Services\PlatformSettingsService::class)->get('platform.name', config('app.name', 'Hafez System')) }}</title>
+    <x-seo-meta robots="noindex,nofollow" />
+    @include('components.site-icons')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
@@ -27,6 +28,10 @@
             {{ $slot }}
         </main>
     </div>
+    <x-ui.confirmation-dialog />
+    @if (session('analytics_signup_completed'))
+        @include('components.analytics-consent', ['integrations' => app(\App\Services\IntegrationSettingsService::class)->allPublic(), 'trackPageView' => false, 'showBanner' => false, 'signupCompleted' => true])
+    @endif
 </body>
 
 </html>

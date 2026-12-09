@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Certificate PDFs are served only through the authorized controller.
+    RewriteRule ^storage/certificates(?:/|$) - [F,NC,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

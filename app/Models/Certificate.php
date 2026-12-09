@@ -16,6 +16,9 @@ class Certificate extends Model
         'certificate_type',
         'certificate_number',
         'qr_code',
+        'show_qr',
+        'presentation_snapshot',
+        'template_version',
         'file_path',
         'issued_at',
     ];
@@ -24,6 +27,8 @@ class Certificate extends Model
     {
         return [
             'issued_at' => 'datetime',
+            'show_qr' => 'boolean',
+            'presentation_snapshot' => 'array',
         ];
     }
 

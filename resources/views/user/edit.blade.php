@@ -28,7 +28,7 @@
                                 <x-ui.text-input name="password_confirmation" label="تأكيد كلمة المرور" type="password" />
                             </div>
                             <div class="col-md-6">
-                                <x-ui.select-input name="role" label="الدور" :value="$user->role" :options="['User'=>'مستخدم','Platform Admin'=>'مدير المنصة']" :required="true" />
+                                <input type="hidden" name="role" value="{{ $user->role }}"><p class="hafez-form-help">الدور: {{ $user->role === 'Platform Admin' ? 'مدير المنصة' : 'منظم' }}</p>
                             </div>
                             <div class="col-md-6">
                                 <x-ui.select-input name="status" label="الحالة" :value="$user->status" :options="['active'=>'نشط','inactive'=>'غير نشط']" :required="true" />

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\SessionRevocationService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ class NewPasswordController extends Controller
         return view('auth.reset-password', ['request' => $request]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, SessionRevocationService $sessions): RedirectResponse
     {
         $request->validate([
             'token' => ['required', 'string'],
@@ -41,7 +42,7 @@ class NewPasswordController extends Controller
             return redirect()->route('password.request')->withErrors(['email' => 'جلسة إعادة التعيين غير صالحة.']);
         }
 
-        DB::transaction(function () use ($userId, $request): void {
+        $user = DB::transaction(function () use ($userId, $request): User {
             $user = User::query()->lockForUpdate()->findOrFail($userId);
             $user->forceFill([
                 'password' => Hash::make($request->string('password')->toString()),
@@ -49,7 +50,10 @@ class NewPasswordController extends Controller
             ])->save();
 
             event(new PasswordReset($user));
+
+            return $user;
         });
+        $sessions->revokeFor($user);
 
         $request->session()->forget(['password_reset_user_id', 'password_reset_token']);
 

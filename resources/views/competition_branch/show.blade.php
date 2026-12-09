@@ -50,7 +50,7 @@
                 @if($competitionBranch->competition)<a href="{{ route('competitions.show', $competitionBranch->competition) }}" class="btn btn-outline-success">عرض المسابقة</a>@endif
                 <a href="{{ route('competition-branches.index') }}" class="btn btn-outline-secondary">عرض مستويات المسابقة</a>
             </div>
-            <form method="POST" action="{{ route('competition-branches.destroy', $competitionBranch) }}" onsubmit="return confirm('هل تريد حذف هذا المستوى؟');">
+            <form method="POST" action="{{ route('competition-branches.destroy', $competitionBranch) }}" data-confirm="سيتم حذف هذا المستوى وفق ضوابط الاحتفاظ بسجلات المسابقات. هل تريد المتابعة؟" data-confirm-title="تأكيد حذف المستوى" data-confirm-label="حذف المستوى">
                 @csrf @method('DELETE')<x-ui.confirm-button label="حذف المستوى" />
             </form>
         </div>

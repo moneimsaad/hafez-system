@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\Competition;
 use App\Models\CommitteeStudent;
+use App\Models\Competition;
 use App\Models\Evaluation;
 use App\Models\Registration;
 use App\Models\Result;
-use App\Services\CompetitionScoringRulesService;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ResultCalculationService
@@ -16,6 +16,15 @@ class ResultCalculationService
     public function __construct(private CompetitionScoringRulesService $scoringRules, private CompetitionLifecycleService $lifecycle) {}
 
     public function generate(Competition $competition, int $branchId): Collection
+    {
+        return DB::transaction(function () use ($competition, $branchId) {
+            $locked = Competition::query()->whereKey($competition->id)->lockForUpdate()->firstOrFail();
+
+            return $this->generateLocked($locked, $branchId);
+        });
+    }
+
+    private function generateLocked(Competition $competition, int $branchId): Collection
     {
         $this->lifecycle->assertAllowsResultGeneration($competition);
         $branch = $competition->competitionBranches()->whereKey($branchId)->firstOrFail();
@@ -39,6 +48,7 @@ class ResultCalculationService
             if ($existing !== null) {
                 $results->push($existing);
                 $lockedIds[] = $existing->id;
+
                 continue;
             }
             $studentEvaluations = $evaluations->get($registration->id, collect());
@@ -167,7 +177,9 @@ class ResultCalculationService
                 ->filter(fn (Evaluation $evaluation) => $requiredJudges->contains($evaluation->judge_id))
                 ->pluck('judge_id')->unique()->values();
             if ($requiredJudges->isEmpty()) {
-                $failures[] = "لا يمكن توليد نتيجة الطالب «{$studentName}»: لا يوجد حكم مرتبط بحساب في اللجنة المسندة إليه. الإجراء المطلوب: أضف حكمًا مرتبطًا بحساب إلى اللجنة ثم أرسل تقييمه.";
+                if (! collect($evaluations->get($registrationId, collect()))->contains('judge_id', $competition->created_by)) {
+                    $failures[] = "لا يمكن توليد نتيجة الطالب «{$studentName}»: لم يُرسل منظم المسابقة تقييمه بعد. الإجراء المطلوب: أدخل تقييم الطالب من اللجنة المسندة إليه.";
+                }
 
                 continue;
             }

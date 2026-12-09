@@ -6,11 +6,12 @@ use App\Models\Certificate;
 use App\Models\Competition;
 use App\Models\CompetitionBranch;
 use App\Models\Result;
-use App\Services\CertificateGenerationService;
-use Illuminate\Support\Facades\Gate;
+use App\Support\CertificatePresentationData;
 use Carbon\Carbon;
-use Illuminate\Http\Request;
 use Endroid\QrCode\Builder\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 class CertificateController extends Controller
 {
@@ -50,6 +51,7 @@ class CertificateController extends Controller
             ->whereDoesntHave('certificates');
         $finalResults = (clone $finalResultsQuery)->with(['student', 'competition', 'competitionBranch'])
             ->latest('id')->limit(100)->get();
+
         return view('certificate.index', [
             'certificates' => $certificates,
             'finalResults' => $finalResults,
@@ -59,7 +61,7 @@ class CertificateController extends Controller
             'resultStatuses' => Result::query()->whereIn('id', $resultIds)->select('result_status')->whereNotNull('result_status')->distinct()->orderBy('result_status')->pluck('result_status'),
             'summary' => [
                 'total' => (clone $authorizedQuery)->count(),
-                'generated' => (clone $authorizedQuery)->whereNotNull('file_path')->count(),
+                'generated' => (clone $authorizedQuery)->whereNotNull('file_path')->where('file_path', '!=', '')->count(),
                 'available_results' => $finalResultsQuery->count(),
                 'issued_today' => (clone $authorizedQuery)->whereDate('issued_at', now()->toDateString())->count(),
             ],
@@ -83,8 +85,30 @@ class CertificateController extends Controller
         Gate::authorize('view', $certificate);
         $certificate->load($this->certificatePresentationRelations());
         [$qrDataUri, $organizationName] = $this->certificatePresentationData($certificate);
+        $presentation = CertificatePresentationData::fromCertificate($certificate, $qrDataUri, $organizationName);
 
-        return view('certificate.show', compact('certificate', 'qrDataUri', 'organizationName'));
+        return view('certificate.show', compact('certificate', 'presentation'));
+    }
+
+    public function download(Certificate $certificate)
+    {
+        Gate::authorize('view', $certificate);
+        $path = (string) $certificate->file_path;
+        $validPath = preg_match('~\Acertificates/[A-Za-z0-9_-]+\.pdf\z~', $path);
+        if (! $validPath && $path === '') {
+            return redirect()->route('certificates.show', $certificate)
+                ->with('error', 'استخدم زر تحميل PDF داخل صفحة الشهادة لإنشاء الملف على جهازك.');
+        }
+
+        $disk = $validPath && Storage::disk('local')->exists($path) ? 'local' : 'public';
+        if (! $validPath || ! Storage::disk($disk)->exists($path)) {
+            return redirect()->route('certificates.show', $certificate)
+                ->with('error', 'ملف الشهادة غير متاح. يرجى التواصل مع مسؤول النظام.');
+        }
+
+        return Storage::disk($disk)->download($path, basename($path), [
+            'Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex, nofollow',
+        ]);
     }
 
     public function verify(Request $request, ?string $certificateNumber = null)
@@ -93,13 +117,22 @@ class CertificateController extends Controller
         $certificateNumber = is_string($certificateNumber) ? trim($certificateNumber) : null;
         $state = $certificateNumber === null || $certificateNumber === '' ? 'initial' : 'not_found';
         $certificate = null;
+        $presentation = null;
 
         if ($state !== 'initial') {
             $certificate = $this->findPublicCertificate($certificateNumber);
             $state = $certificate ? 'found' : 'not_found';
+            if ($certificate) {
+                $organizer = $certificate->competition?->creator;
+                $organizationName = $organizer?->organization_name ?: $organizer?->name ?: 'الجهة المنظمة';
+                $presentation = CertificatePresentationData::fromCertificate($certificate, '', $organizationName);
+            }
         }
 
-        return view('certificate.verify', compact('certificate', 'certificateNumber', 'state'));
+        $isSearchResult = filled($certificateNumber);
+
+        return response()->view('certificate.verify', compact('certificate', 'certificateNumber', 'state', 'presentation'))
+            ->header('X-Robots-Tag', $isSearchResult ? 'noindex, follow' : 'index, follow');
     }
 
     /** Render a public, read-only certificate presentation by its public number. */
@@ -110,8 +143,10 @@ class CertificateController extends Controller
         abort_unless($certificate, 404);
 
         [$qrDataUri, $organizationName] = $this->certificatePresentationData($certificate);
+        $presentation = CertificatePresentationData::fromCertificate($certificate, $qrDataUri, $organizationName);
 
-        return view('certificate.public-preview', compact('certificate', 'qrDataUri', 'organizationName'));
+        return response()->view('certificate.public-preview', compact('certificate', 'presentation'))
+            ->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
     /** @return array<int, string> */

@@ -2,28 +2,30 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreRegistrationRequest;
 use App\Http\Requests\RegistrationStatusRequest;
+use App\Http\Requests\StoreRegistrationRequest;
 use App\Models\Competition;
 use App\Models\CompetitionBranch;
 use App\Models\Registration;
 use App\Models\Student;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
-use App\Services\CompetitionStatusService;
 use App\Services\AuditLogService;
-use App\Services\RegistrationReviewService;
 use App\Services\CompetitionLifecycleService;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Database\UniqueConstraintViolationException;
+use App\Services\CompetitionStatusService;
+use App\Services\RegistrationReviewService;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class RegistrationController extends Controller
 {
     public function status()
     {
-        return view('registration.status', ['registration' => null]);
+        return response()->view('registration.status', ['registration' => null])
+            ->header('X-Robots-Tag', 'noindex, follow');
     }
 
     public function success()
@@ -43,7 +45,8 @@ class RegistrationController extends Controller
             return redirect()->route('registrations.status');
         }
 
-        return view('registration.success', compact('registration'));
+        return response()->view('registration.success', compact('registration'))
+            ->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
     public function searchStatus(RegistrationStatusRequest $request)
@@ -96,6 +99,7 @@ class RegistrationController extends Controller
             'approved' => (clone $authorizedQuery)->where('status', 'approved')->count(),
             'rejected' => (clone $authorizedQuery)->where('status', 'rejected')->count(),
         ];
+
         return view('registration.index', [
             'registrations' => $query->paginate(15)->withQueryString(),
             'competitions' => Competition::query()->whereIn('id', $competitionIds)->orderBy('title')->get(),
@@ -121,6 +125,7 @@ class RegistrationController extends Controller
     {
         Gate::authorize('view', $registration);
         $registration->load(['student', 'competition', 'competitionBranch']);
+
         return view('registration.show', compact('registration'));
     }
 
@@ -128,18 +133,20 @@ class RegistrationController extends Controller
     {
         Gate::authorize('approve', $registration);
         $review->approve($registration, request()->user());
+
         return back()->with('status', 'تم اعتماد التسجيل بنجاح.');
     }
 
-    public function reject(Registration $registration, \Illuminate\Http\Request $request, RegistrationReviewService $review)
+    public function reject(Registration $registration, Request $request, RegistrationReviewService $review)
     {
         Gate::authorize('reject', $registration);
         $data = $request->validate(['rejection_reason' => ['required', 'string']]);
         $review->reject($registration, $data['rejection_reason'], $request->user());
+
         return back()->with('status', 'تم رفض التسجيل بنجاح.');
     }
 
-    public function bulkReview(\Illuminate\Http\Request $request, RegistrationReviewService $review)
+    public function bulkReview(Request $request, RegistrationReviewService $review)
     {
         $data = $request->validate([
             'registration_ids' => ['required', 'array', 'min:1', 'max:50'],
@@ -167,6 +174,7 @@ class RegistrationController extends Controller
             }
         });
         $message = $data['action'] === 'approve' ? 'تم قبول الطلبات المحددة بنجاح.' : 'تم رفض الطلبات المحددة بنجاح.';
+
         return redirect()->route('registrations.index', $request->only(['search', 'competition_id', 'branch_id', 'status', 'date_from', 'date_to', 'page']))->with('status', $message);
     }
 
@@ -205,19 +213,22 @@ class RegistrationController extends Controller
             abort(404);
         }
 
-        $registrationOpen = $statusService->isRegistrationOpen($competition);
-        $registrationStatus = $statusService->displayStatus($competition);
+        $registrationAvailability = $statusService->registrationAvailability($competition);
+        $registrationOpen = $registrationAvailability['is_open'];
 
         if ($competition->creator?->username && $competition->competition_number) {
             return redirect()->route('competitions.public-register-canonical', [$competition->creator->username, $competition->competition_number]);
         }
+
         // Legacy numeric URLs remain the safe fallback for owners without usernames
         // and for competitions created by Platform Admin accounts.
         return view('registration.create', [
             'competitions' => collect([$competition]),
             'selectedCompetition' => $competition,
             'registrationOpen' => $registrationOpen,
-            'registrationStatus' => $registrationStatus,
+            'registrationStatus' => $registrationAvailability['label'],
+            'registrationMessage' => $registrationAvailability['message'],
+            'registrationTone' => $registrationAvailability['tone'],
         ]);
     }
 
@@ -225,17 +236,21 @@ class RegistrationController extends Controller
     {
         $owner = User::query()->where('username', strtolower($username))->where('role', 'User')->where('status', 'active')->firstOrFail();
         $competition = Competition::query()->where('created_by', $owner->id)->where('competition_number', $competition_number)->firstOrFail();
-        $competition->load('competitionBranches');
+        $competition->load(['competitionBranches', 'creator']);
         $statusService = app(CompetitionStatusService::class);
         if (! $statusService->isReady($competition) || ! $lifecycle->isPubliclyVisible($competition)) {
             abort(404);
         }
-        $registrationOpen = $statusService->isRegistrationOpen($competition);
+        $registrationAvailability = $statusService->registrationAvailability($competition);
+        $registrationOpen = $registrationAvailability['is_open'];
+
         return view('registration.create', [
             'competitions' => collect([$competition]),
             'selectedCompetition' => $competition,
             'registrationOpen' => $registrationOpen,
-            'registrationStatus' => $statusService->displayStatus($competition),
+            'registrationStatus' => $registrationAvailability['label'],
+            'registrationMessage' => $registrationAvailability['message'],
+            'registrationTone' => $registrationAvailability['tone'],
         ]);
     }
 
@@ -264,51 +279,51 @@ class RegistrationController extends Controller
         ];
 
         try {
-            $transactionResult = DB::transaction(function () use ($request, $data, $studentData) {
-            $student = null;
+            $transactionResult = DB::transaction(function () use ($data, $studentData) {
+                $student = null;
 
-            if (! empty($studentData['national_id'])) {
-                $student = Student::query()->where('national_id', $studentData['national_id'])->first();
-            } elseif (! empty($studentData['email'])) {
-                $student = Student::query()
-                    ->where('email', $studentData['email'])
-                    ->where('phone', $studentData['phone'])
-                    ->first();
-            }
+                if (! empty($studentData['national_id'])) {
+                    $student = Student::query()->where('national_id', $studentData['national_id'])->first();
+                } elseif (! empty($studentData['email'])) {
+                    $student = Student::query()
+                        ->where('email', $studentData['email'])
+                        ->where('phone', $studentData['phone'])
+                        ->first();
+                }
 
-            if (! $student) {
-                $student = Student::query()
-                    ->where('full_name', $studentData['full_name'])
-                    ->whereDate('birth_date', $studentData['birth_date'])
-                    ->where('phone', $studentData['phone'])
-                    ->where('parent_phone', $studentData['parent_phone'])
-                    ->first();
-            }
+                if (! $student) {
+                    $student = Student::query()
+                        ->where('full_name', $studentData['full_name'])
+                        ->whereDate('birth_date', $studentData['birth_date'])
+                        ->where('phone', $studentData['phone'])
+                        ->where('parent_phone', $studentData['parent_phone'])
+                        ->first();
+                }
 
-            if (! $student) {
-                $student = Student::create($studentData);
-            }
+                if (! $student) {
+                    $student = Student::create($studentData);
+                }
 
-            $duplicate = Registration::query()
-                ->where('competition_id', $data['competition_id'])
-                ->where('student_id', $student->id)
-                ->exists();
+                $duplicate = Registration::query()
+                    ->where('competition_id', $data['competition_id'])
+                    ->where('student_id', $student->id)
+                    ->exists();
 
-            if ($duplicate) {
-                throw ValidationException::withMessages([
-                    'student' => 'هذا الطالب مسجل بالفعل في المسابقة المختارة.',
+                if ($duplicate) {
+                    throw ValidationException::withMessages([
+                        'student' => 'هذا الطالب مسجل بالفعل في المسابقة المختارة.',
+                    ]);
+                }
+
+                $registration = Registration::create([
+                    'competition_id' => $data['competition_id'],
+                    'branch_id' => $data['branch_id'],
+                    'student_id' => $student->id,
+                    'governorate' => $data['governorate'] ?? null,
+                    'status' => 'pending',
+                    'notes' => $data['notes'] ?? null,
+                    'registered_at' => now(),
                 ]);
-            }
-
-            $registration = Registration::create([
-                'competition_id' => $data['competition_id'],
-                'branch_id' => $data['branch_id'],
-            'student_id' => $student->id,
-            'governorate' => $data['governorate'] ?? null,
-                'status' => 'pending',
-                'notes' => $data['notes'] ?? null,
-                'registered_at' => now(),
-            ]);
 
                 return [$student, $registration];
             });
@@ -319,6 +334,7 @@ class RegistrationController extends Controller
         }
         [$student, $registration] = $transactionResult;
         $audit->record(null, 'created', $registration, null, null, $registration->only(['registration_number', 'competition_id', 'branch_id', 'student_id', 'status']));
+
         return redirect()->route('registrations.success')->with('registration_number', $registration->registration_number);
     }
 }

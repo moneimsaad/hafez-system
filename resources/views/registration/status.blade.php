@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>متابعة التسجيل | Hafez System</title>
+    <x-seo-meta title="متابعة التسجيل | سيستم حافظ" description="تابع حالة طلب تسجيلك في المسابقة باستخدام رقم التسجيل." canonical="/registration-status" robots="noindex,follow" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="hafez-registration-status-page">

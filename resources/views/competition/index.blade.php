@@ -25,6 +25,7 @@
         <div class="d-none d-md-block"><x-ui.data-table :headers="['المسابقة', 'الحالة', 'المستويات', 'الجاهزية', 'التسجيل', 'الاختبارات', 'الإجراءات']">
             @foreach($competitions as $competition)
                 @php
+                    $registrationAvailability = app(\App\Services\CompetitionStatusService::class)->registrationAvailability($competition);
                     $publicUrl = $competition->creator?->username && $competition->competition_number
                         ? route('competitions.public-register-canonical', [$competition->creator->username, $competition->competition_number])
                         : route('competitions.public-register', $competition);
@@ -34,7 +35,8 @@
                     <div>{{ $competition->title }}</div>
                 </td>
                 <td>
-                    <x-ui.status-badge :status="$competition->display_status" />
+                    <span class="badge text-bg-{{ $registrationAvailability['tone'] }}">{{ $registrationAvailability['label'] }}</span>
+                    <div class="small text-muted mt-1">{{ $registrationAvailability['message'] }}</div>
                     <div class="small text-muted mt-1">{{ $competition->publication_scope === 'nationwide' ? 'جميع المحافظات' : ($competition->publication_scope === 'governorate' ? 'محافظة '.$competition->target_governorate : 'خاص بالرابط') }}</div>
                 </td>
                 <td>{{ $competition->competition_branches_count }}</td>
@@ -49,8 +51,8 @@
                     <x-ui.action-buttons>
                         <a href="{{ route('competitions.show', $competition) }}" class="btn btn-sm btn-outline-success">إدارة المسابقة</a>
                         <a href="{{ route('competitions.edit', $competition) }}" class="btn btn-sm btn-outline-secondary">تعديل</a>
-                        @if($competition->registration_ready && app(\App\Services\CompetitionStatusService::class)->isRegistrationOpen($competition))
-                            <a href="{{ $publicUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-success">فتح التسجيل العام</a>
+                        @if($competition->registration_ready && $publicUrl)
+                            <a href="{{ $publicUrl }}" target="_blank" rel="noopener" class="btn btn-sm {{ $registrationAvailability['is_open'] ? 'btn-success' : 'btn-outline-success' }}">{{ $registrationAvailability['is_open'] ? 'فتح صفحة التسجيل' : 'معاينة صفحة التسجيل' }}</a>
                         @else
                             <span class="btn btn-sm btn-outline-secondary disabled" aria-disabled="true">التسجيل مغلق</span>
                         @endif
@@ -62,11 +64,13 @@
         <div class="competition-mobile-list d-md-none">
             @foreach($competitions as $competition)
                 @php($publicUrl = $competition->creator?->username && $competition->competition_number ? route('competitions.public-register-canonical', [$competition->creator->username, $competition->competition_number]) : route('competitions.public-register', $competition))
+                @php($registrationAvailability = app(\App\Services\CompetitionStatusService::class)->registrationAvailability($competition))
                 <article class="competition-mobile-card">
-                    <div class="d-flex justify-content-between align-items-start gap-2"><h2 class="h6 mb-0">{{ $competition->title }}</h2><x-ui.status-badge :status="$competition->display_status" /></div>
+                    <div class="d-flex justify-content-between align-items-start gap-2"><h2 class="h6 mb-0">{{ $competition->title }}</h2><span class="badge text-bg-{{ $registrationAvailability['tone'] }}">{{ $registrationAvailability['label'] }}</span></div>
+                    <p class="small text-muted mt-2 mb-3">{{ $registrationAvailability['message'] }}</p>
                     <p class="small text-muted mt-2 mb-3">{{ $competition->publication_scope === 'nationwide' ? 'جميع المحافظات' : ($competition->publication_scope === 'governorate' ? 'محافظة '.$competition->target_governorate : 'خاص بالرابط') }}</p>
                     <dl class="competition-mobile-card__details"><div><dt>المستويات</dt><dd>{{ $competition->competition_branches_count }}</dd></div><div><dt>الجاهزية</dt><dd>{{ $competition->registration_ready ? 'جاهزة' : 'تحتاج إعداد' }}</dd></div><div><dt>التسجيل</dt><dd>{{ $competition->registration_start_date?->format('Y-m-d H:i') }} — {{ $competition->registration_end_date?->format('Y-m-d H:i') }}</dd></div><div><dt>الاختبارات</dt><dd>{{ $competition->exam_start_date?->format('Y-m-d H:i') }} — {{ $competition->exam_end_date?->format('Y-m-d H:i') }}</dd></div></dl>
-                    <div class="d-grid gap-2"><a href="{{ route('competitions.show', $competition) }}" class="btn btn-outline-success">إدارة المسابقة</a><a href="{{ route('competitions.edit', $competition) }}" class="btn btn-outline-secondary">تعديل</a>@if($competition->registration_ready && app(\App\Services\CompetitionStatusService::class)->isRegistrationOpen($competition))<a href="{{ $publicUrl }}" target="_blank" rel="noopener" class="btn btn-success">فتح التسجيل العام</a>@else<span class="btn btn-outline-secondary disabled" aria-disabled="true">التسجيل مغلق</span>@endif</div>
+                    <div class="d-grid gap-2"><a href="{{ route('competitions.show', $competition) }}" class="btn btn-outline-success">إدارة المسابقة</a><a href="{{ route('competitions.edit', $competition) }}" class="btn btn-outline-secondary">تعديل</a>@if($competition->registration_ready)<a href="{{ $publicUrl }}" target="_blank" rel="noopener" class="btn {{ $registrationAvailability['is_open'] ? 'btn-success' : 'btn-outline-success' }}">{{ $registrationAvailability['is_open'] ? 'فتح صفحة التسجيل' : 'معاينة صفحة التسجيل' }}</a>@else<span class="btn btn-outline-secondary disabled" aria-disabled="true">الرابط غير جاهز</span>@endif</div>
                 </article>
             @endforeach
         </div>

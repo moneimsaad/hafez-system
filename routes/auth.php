@@ -5,10 +5,10 @@ use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
+use App\Http\Controllers\Auth\OrganizerRegistrationController;
 use App\Http\Controllers\Auth\OtpVerificationController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
-use App\Http\Controllers\Auth\OrganizerRegistrationController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,12 +18,9 @@ Route::middleware('guest')->group(function () {
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
-    Route::get('register', [OrganizerRegistrationController::class, 'create'])
-        ->name('register');
-
-    Route::post('register', [OrganizerRegistrationController::class, 'store'])->middleware('throttle:registration-request');
-
     Route::get('organizer/register', [OrganizerRegistrationController::class, 'create'])->name('organizer.register');
+    Route::post('organizer/username-suggestion', [OrganizerRegistrationController::class, 'suggestUsername'])
+        ->middleware('throttle:username-suggestion')->name('organizer.username-suggestion');
     Route::post('organizer/register', [OrganizerRegistrationController::class, 'store'])->middleware('throttle:registration-request')->name('organizer.register.store');
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
@@ -54,7 +51,7 @@ Route::middleware('guest')->group(function () {
         ->name('password.store');
 });
 
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'auth.session'])->group(function () {
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');
 

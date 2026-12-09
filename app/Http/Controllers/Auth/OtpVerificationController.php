@@ -22,7 +22,7 @@ class OtpVerificationController extends Controller
         $challenge = $this->challengeFromSession($request);
 
         if ($purpose === OtpService::REGISTRATION && ! $challenge) {
-            return redirect()->route('register');
+            return redirect()->route('organizer.register');
         }
 
         if (! in_array($purpose, [OtpService::REGISTRATION, OtpService::PASSWORD_RESET], true)) {
@@ -63,6 +63,7 @@ class OtpVerificationController extends Controller
             $defaults->provisionFor($user);
             Auth::login($user);
             $request->session()->regenerate();
+            $request->session()->flash('analytics_signup_completed', true);
 
             return redirect()->route('dashboard');
         }

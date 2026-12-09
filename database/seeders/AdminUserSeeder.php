@@ -10,10 +10,10 @@ class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
-        $name = trim((string) env('HAFEZ_ADMIN_NAME', ''));
-        $email = trim((string) env('HAFEZ_ADMIN_EMAIL', ''));
-        $phone = trim((string) env('HAFEZ_ADMIN_PHONE', ''));
-        $password = (string) env('HAFEZ_ADMIN_PASSWORD', '');
+        $name = trim((string) config('platform_admin.name', ''));
+        $email = trim((string) config('platform_admin.email', ''));
+        $phone = trim((string) config('platform_admin.phone', ''));
+        $password = (string) config('platform_admin.password', '');
 
         if ($name === '' || $email === '' || $phone === '' || trim($password) === '') {
             throw new \InvalidArgumentException('Required HAFEZ_ADMIN_* environment variables are missing.');
@@ -27,16 +27,24 @@ class AdminUserSeeder extends Seeder
             throw new \InvalidArgumentException('HAFEZ_ADMIN_PHONE must be a valid Egyptian mobile number.');
         }
 
-        User::updateOrCreate(
-            ['email' => $email],
-            [
-                'name' => $name,
-                'phone' => $phone,
-                'password' => Hash::make($password),
-                'role' => 'Platform Admin',
-                'status' => 'active',
-                'email_verified_at' => now(),
-            ]
-        );
+        $existing = User::where('email', $email)->first();
+
+        if ($existing) {
+            if ($existing->role !== 'Platform Admin' || $existing->status !== 'active') {
+                throw new \RuntimeException('The configured Platform Admin email already belongs to a conflicting account. No existing account was changed.');
+            }
+
+            return;
+        }
+
+        User::create([
+            'name' => $name,
+            'email' => $email,
+            'phone' => $phone,
+            'password' => Hash::make($password),
+            'role' => 'Platform Admin',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
     }
 }

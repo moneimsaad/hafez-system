@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Certificate;
 use App\Models\Committee;
 use App\Models\CommitteeJudge;
 use App\Models\CommitteeManualJudge;
@@ -26,6 +27,7 @@ function committeeUxFixture(): array
 function committeeUxRegistration(Competition $competition, CompetitionBranch $branch, string $status = 'approved'): Registration
 {
     $student = Student::create(['full_name' => fake()->unique()->name(), 'birth_date' => '2012-01-01', 'gender' => 'Male', 'phone' => fake()->unique()->numerify('010#######'), 'parent_phone' => fake()->unique()->numerify('011#######'), 'address' => 'Address', 'city' => 'City', 'center_name' => 'Center']);
+
     return Registration::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id, 'status' => $status, 'registered_at' => now()]);
 }
 
@@ -74,6 +76,89 @@ it('keeps hidden assignments when saving a different visible page selection', fu
 
     $this->actingAs($owner)->post(route('committees.assign-students', $committee), ['visible_registration_ids' => [$second->id], 'registration_ids' => [$second->id]])->assertRedirect();
     expect(CommitteeStudent::query()->where('committee_id', $committee->id)->pluck('registration_id')->sort()->values()->all())->toBe([$first->id, $second->id]);
+});
+
+it('moves an accepted registration between same-level committees before any evaluation', function () {
+    [$owner, $competition, $branch, , $source] = committeeUxFixture();
+    $target = Committee::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'name' => 'Committee B', 'exam_date' => now()->addDays(2), 'location' => 'Hall B']);
+    $registration = committeeUxRegistration($competition, $branch);
+    CommitteeStudent::create(['committee_id' => $source->id, 'student_id' => $registration->student_id, 'registration_id' => $registration->id]);
+
+    $this->actingAs($owner)->post(route('committees.assign-students', $target), [
+        'registration_ids' => [$registration->id],
+        'visible_registration_ids' => [$registration->id],
+    ])->assertRedirect()->assertSessionHas('status');
+
+    expect(CommitteeStudent::query()->where('registration_id', $registration->id)->pluck('committee_id')->all())
+        ->toBe([$target->id])
+        ->and($registration->fresh()->competition_id)->toBe($competition->id)
+        ->and($registration->fresh()->branch_id)->toBe($branch->id)
+        ->and(Evaluation::query()->where('registration_id', $registration->id)->exists())->toBeFalse();
+});
+
+it('preserves committee assignment permissions when attempting reassignment', function () {
+    [$owner, $competition, $branch, , $source] = committeeUxFixture();
+    $target = Committee::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'name' => 'Committee B', 'exam_date' => now()->addDays(2), 'location' => 'Hall B']);
+    $registration = committeeUxRegistration($competition, $branch);
+    CommitteeStudent::create(['committee_id' => $source->id, 'student_id' => $registration->student_id, 'registration_id' => $registration->id]);
+    $otherOrganizer = User::factory()->create(['role' => 'User']);
+
+    $this->actingAs($otherOrganizer)->post(route('committees.assign-students', $target), [
+        'registration_ids' => [$registration->id],
+        'visible_registration_ids' => [$registration->id],
+    ])->assertForbidden();
+
+    expect(CommitteeStudent::query()->where('registration_id', $registration->id)->pluck('committee_id')->all())->toBe([$source->id]);
+});
+
+it('blocks committee reassignment after any saved evaluation and preserves the assignment and grade', function () {
+    [$owner, $competition, $branch, , $source] = committeeUxFixture();
+    $target = Committee::create(['competition_id' => $competition->id, 'branch_id' => $branch->id, 'name' => 'Committee B', 'exam_date' => now()->addDays(2), 'location' => 'Hall B']);
+    $registration = committeeUxRegistration($competition, $branch);
+    CommitteeStudent::create(['committee_id' => $source->id, 'student_id' => $registration->student_id, 'registration_id' => $registration->id]);
+    $judge = User::factory()->create();
+    Evaluation::create([
+        'competition_id' => $competition->id, 'branch_id' => $branch->id,
+        'student_id' => $registration->student_id, 'registration_id' => $registration->id,
+        'judge_id' => $judge->id, 'memorization_score' => 20, 'tajweed_score' => 20,
+        'performance_score' => 20, 'discipline_score' => 20, 'total_score' => 80,
+        'percentage' => 80, 'status' => 'draft',
+    ]);
+
+    $this->actingAs($owner)->from(route('committees.show', $target))->post(route('committees.assign-students', $target), [
+        'registration_ids' => [$registration->id],
+        'visible_registration_ids' => [$registration->id],
+    ])->assertRedirect()->assertSessionHasErrors('registration_ids');
+
+    expect(CommitteeStudent::query()->where('registration_id', $registration->id)->pluck('committee_id')->all())
+        ->toBe([$source->id])
+        ->and((float) Evaluation::query()->where('registration_id', $registration->id)->value('total_score'))->toBe(80.0);
+});
+
+it('blocks removing an assigned registration after a result or certificate exists', function () {
+    [$owner, $competition, $branch, , $committee] = committeeUxFixture();
+    $registration = committeeUxRegistration($competition, $branch);
+    CommitteeStudent::create(['committee_id' => $committee->id, 'student_id' => $registration->student_id, 'registration_id' => $registration->id]);
+    $result = Result::create([
+        'competition_id' => $competition->id, 'branch_id' => $branch->id,
+        'student_id' => $registration->student_id, 'registration_id' => $registration->id,
+        'final_score' => 80, 'percentage' => 80, 'rank' => 1,
+        'result_status' => 'successful', 'is_winner' => true,
+    ]);
+    Certificate::create([
+        'student_id' => $registration->student_id, 'competition_id' => $competition->id,
+        'branch_id' => $branch->id, 'result_id' => $result->id,
+        'certificate_type' => 'شهادة تقدير', 'certificate_number' => 'ASSIGNMENT-GUARD-1',
+        'qr_code' => 'test', 'file_path' => '', 'issued_at' => now(),
+    ]);
+
+    $this->actingAs($owner)->from(route('committees.show', $committee))->post(route('committees.assign-students', $committee), [
+        'visible_registration_ids' => [$registration->id],
+        'registration_ids' => [],
+    ])->assertRedirect()->assertSessionHasErrors('registration_ids');
+
+    expect(CommitteeStudent::query()->where('registration_id', $registration->id)->value('committee_id'))->toBe($committee->id)
+        ->and($result->fresh()->certificates()->count())->toBe(1);
 });
 
 it('adds normalizes and removes manual judges without creating user accounts', function () {
@@ -156,7 +241,13 @@ it('does not render a platform account directory on committee details', function
     $this->actingAs($owner)->get(route('committees.show', $committee))
         ->assertOk()
         ->assertSee('ربط حكم بحساب المنصة')
+        ->assertSee('قيد التطوير')
+        ->assertSee('هذه الميزة قيد التطوير وستكون متاحة قريبًا.')
         ->assertSee('البريد الإلكتروني للحكم')
+        ->assertSee('id="judge-email"', false)
+        ->assertSee('id="judge-email" name="judge_email" type="email"', false)
+        ->assertSee('disabled', false)
+        ->assertDontSee('أدخل البريد الإلكتروني الخاص بالحكم.')
         ->assertDontSee('حكام لديهم حساب على المنصة')
         ->assertDontSee('حفظ حكام المنصة')
         ->assertDontSee($linkedJudge->email)
@@ -168,7 +259,7 @@ it('returns the same generic response for known and unknown judge emails without
     [$owner, , , , $committee] = committeeUxFixture();
     $linkedJudge = User::factory()->create(['email' => 'already.linked@example.test']);
     CommitteeJudge::create(['committee_id' => $committee->id, 'judge_id' => $linkedJudge->id]);
-    $message = 'ميزة ربط الحكام بحساباتهم على المنصة قيد التطوير حالياً، وستتوفر قريباً.';
+    $message = 'هذه الميزة قيد التطوير وستكون متاحة قريبًا.';
 
     $this->actingAs($owner)->post(route('committees.assign-judges', $committee), ['judge_email' => $linkedJudge->email])
         ->assertRedirect()->assertSessionHas('warning', $message);

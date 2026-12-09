@@ -7,17 +7,21 @@ use App\Http\Requests\AssignCommitteeStudentsRequest;
 use App\Http\Requests\StoreCommitteeManualJudgeRequest;
 use App\Http\Requests\StoreCommitteeRequest;
 use App\Http\Requests\UpdateCommitteeRequest;
+use App\Models\Certificate;
 use App\Models\Committee;
 use App\Models\CommitteeJudge;
-use App\Models\CommitteeStudent;
 use App\Models\CommitteeManualJudge;
+use App\Models\CommitteeStudent;
 use App\Models\Competition;
 use App\Models\CompetitionBranch;
+use App\Models\Evaluation;
 use App\Models\Registration;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\DB;
+use App\Models\Result;
 use App\Services\AuditLogService;
 use App\Services\CompetitionLifecycleService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class CommitteeController extends Controller
 {
@@ -63,6 +67,7 @@ class CommitteeController extends Controller
     public function create()
     {
         Gate::authorize('create', Committee::class);
+
         return view('committee.create', [
             'competitions' => Competition::query()->when(auth()->user()->role === 'User', fn ($q) => $q->where('created_by', auth()->id()))->orderBy('title')->get(),
             'branches' => CompetitionBranch::query()->with('competition')->when(auth()->user()->role === 'User', fn ($q) => $q->whereHas('competition', fn ($c) => $c->where('created_by', auth()->id())))->orderBy('name')->get(),
@@ -75,6 +80,7 @@ class CommitteeController extends Controller
         $lifecycle->assertAllowsCommitteeManagement(Competition::findOrFail($request->integer('competition_id')));
         $committee = Committee::create($request->validated());
         $audit->record($request->user()->id, 'created', $committee, null, null, $committee->only(['competition_id', 'branch_id', 'name', 'exam_date', 'location']));
+
         return redirect()->route('committees.show', $committee)->with('status', 'تم إنشاء اللجنة بنجاح.');
     }
 
@@ -91,17 +97,20 @@ class CommitteeController extends Controller
             ->pluck('registration_id')
             ->all();
         $eligibleRegistrations = $this->eligibleRegistrations($committee)->with('student');
+
         return view('committee.show', [
             'committee' => $committee,
             'registrations' => $eligibleRegistrations->orderBy('id')->paginate(50)->withQueryString(),
             'eligibleRegistrationCount' => $this->eligibleRegistrations($committee)->count(),
             'assignedRegistrationIds' => $assignedRegistrationIds,
+            'platformJudgeLinkingEnabled' => (bool) config('features.platform_judge_account_linking', false),
         ]);
     }
 
     public function edit(Committee $committee)
     {
         Gate::authorize('update', $committee);
+
         return view('committee.edit', [
             'committee' => $committee,
             'competitions' => Competition::query()->when(auth()->user()->role === 'User', fn ($q) => $q->where('created_by', auth()->id()))->orderBy('title')->get(),
@@ -116,6 +125,7 @@ class CommitteeController extends Controller
         $old = $committee->getAttributes();
         $committee->update($request->validated());
         $audit->record($request->user()->id, 'updated', $committee, null, $old, $committee->getAttributes());
+
         return redirect()->route('committees.show', $committee)->with('status', 'تم تحديث اللجنة بنجاح.');
     }
 
@@ -125,18 +135,23 @@ class CommitteeController extends Controller
         $old = $committee->getAttributes();
         $committee->delete();
         $audit->record(auth()->id(), 'deleted', $committee, $committee->getKey(), $old, null);
+
         return redirect()->route('committees.index')->with('status', 'تم حذف اللجنة بنجاح.');
     }
 
     public function assignJudges(AssignCommitteeJudgesRequest $request, Committee $committee, CompetitionLifecycleService $lifecycle)
     {
         Gate::authorize('assignJudges', $committee);
+        if (! config('features.platform_judge_account_linking', false)) {
+            return back()->with('warning', 'هذه الميزة قيد التطوير وستكون متاحة قريبًا.');
+        }
+
         $lifecycle->assertAllowsCommitteeAssignment($committee->competition()->firstOrFail());
         // Legacy judge-id payloads are deliberately treated as the same
         // unavailable feature. No account lookup or relation mutation occurs.
         $request->validated();
 
-        return back()->with('warning', 'ميزة ربط الحكام بحساباتهم على المنصة قيد التطوير حالياً، وستتوفر قريباً.');
+        return back()->with('warning', 'هذه الميزة قيد التطوير وستكون متاحة قريبًا.');
     }
 
     public function storeManualJudge(StoreCommitteeManualJudgeRequest $request, Committee $committee, AuditLogService $audit, CompetitionLifecycleService $lifecycle)
@@ -189,30 +204,63 @@ class CommitteeController extends Controller
             }
         }
 
-        DB::transaction(function () use ($committee, $registrationIds, $visibleRegistrationIds, $selectAll, $clearAll, $eligible): void {
+        DB::transaction(function () use ($committee, $registrationIds, $visibleRegistrationIds, $selectAll, $clearAll, $eligible, $lifecycle): void {
+            // Evaluation writes and result generation take this same lock so
+            // they cannot start between the artifact check and the move.
+            $competition = Competition::query()->whereKey($committee->competition_id)->lockForUpdate()->firstOrFail();
+            $lifecycle->assertAllowsCommitteeAssignment($competition);
+            $committee = Committee::query()->whereKey($committee->id)->lockForUpdate()->firstOrFail();
+            $currentIds = CommitteeStudent::query()->where('committee_id', $committee->id)->pluck('registration_id')->all();
+
             if ($clearAll) {
-                CommitteeStudent::query()->where('committee_id', $committee->id)->delete();
-                return;
+                $targetIds = [];
+                $removeIds = $currentIds;
+            } elseif ($selectAll) {
+                $targetIds = (clone $eligible)->pluck('id')->all();
+                $removeIds = array_values(array_diff($currentIds, $targetIds));
+            } else {
+                if ($visibleRegistrationIds === []) {
+                    return;
+                }
+                $selectedVisibleIds = array_values(array_intersect($registrationIds, $visibleRegistrationIds));
+                $removeIds = array_values(array_diff(array_intersect($currentIds, $visibleRegistrationIds), $selectedVisibleIds));
+                $targetIds = $selectedVisibleIds;
             }
 
-            if ($selectAll) {
-                CommitteeStudent::query()->where('committee_id', $committee->id)->delete();
-                (clone $eligible)->select(['id', 'student_id'])->orderBy('id')->chunkById(500, function ($registrations) use ($committee): void {
-                    CommitteeStudent::query()->insert($registrations->map(fn ($registration) => [
-                        'committee_id' => $committee->id,
-                        'student_id' => $registration->student_id,
-                        'registration_id' => $registration->id,
-                    ])->all());
-                });
-                return;
+            $candidateIds = array_values(array_unique(array_merge($removeIds, $targetIds)));
+            if ($candidateIds !== []) {
+                Registration::query()->whereIn('id', $candidateIds)->orderBy('id')->lockForUpdate()->get(['id']);
             }
 
-            if ($visibleRegistrationIds === []) {
-                return;
+            // Assigning a registration already owned by another committee is a
+            // move. Treat only committees for the same competition/level as
+            // sources, and never move the registration across its own context.
+            $sourceAssignments = CommitteeStudent::query()
+                ->whereIn('registration_id', $targetIds)
+                ->where('committee_id', '!=', $committee->id)
+                ->whereHas('committee', fn ($query) => $query
+                    ->where('competition_id', $committee->competition_id)
+                    ->where('branch_id', $committee->branch_id))
+                ->lockForUpdate()
+                ->get(['id', 'registration_id']);
+            $movedIds = $sourceAssignments->pluck('registration_id')->unique()->all();
+            $changedIds = array_values(array_unique(array_merge($removeIds, $movedIds)));
+            $this->assertRegistrationsHaveNoAssessmentData($changedIds);
+
+            if ($removeIds !== []) {
+                CommitteeStudent::query()->where('committee_id', $committee->id)->whereIn('registration_id', $removeIds)->delete();
             }
 
-            CommitteeStudent::query()->where('committee_id', $committee->id)->whereIn('registration_id', $visibleRegistrationIds)->delete();
-            $selected = (clone $eligible)->whereIn('id', $registrationIds)->get(['id', 'student_id']);
+            if ($movedIds !== []) {
+                CommitteeStudent::query()->whereIn('id', $sourceAssignments->pluck('id'))->delete();
+            }
+
+            $existingTargetIds = CommitteeStudent::query()->where('committee_id', $committee->id)->pluck('registration_id')->all();
+            $addIds = array_values(array_diff($targetIds, $existingTargetIds));
+            $selected = (clone $eligible)->whereIn('id', $addIds)->get(['id', 'student_id']);
+            if ($selected->count() !== count($addIds)) {
+                throw ValidationException::withMessages(['registration_ids' => 'تعذر تحديث الإسناد؛ تأكد أن المتسابق ما زال مقبولًا في مستوى اللجنة.']);
+            }
             if ($selected->isNotEmpty()) {
                 CommitteeStudent::query()->insert($selected->map(fn ($registration) => [
                     'committee_id' => $committee->id,
@@ -223,7 +271,27 @@ class CommitteeController extends Controller
         });
         $new = CommitteeStudent::query()->where('committee_id', $committee->id)->pluck('registration_id')->all();
         $audit->record($request->user()->id, 'students_assigned', $committee, null, ['registration_ids' => $old], ['registration_ids' => $new]);
+
         return back()->with('status', 'تم تحديث طلاب اللجنة بنجاح.');
+    }
+
+    private function assertRegistrationsHaveNoAssessmentData(array $registrationIds): void
+    {
+        if ($registrationIds === []) {
+            return;
+        }
+
+        $hasEvaluations = Evaluation::query()->whereIn('registration_id', $registrationIds)->exists();
+        $hasResults = Result::query()->whereIn('registration_id', $registrationIds)->exists();
+        $hasCertificates = Certificate::query()->whereIn('result_id', Result::query()
+            ->select('id')
+            ->whereIn('registration_id', $registrationIds))->exists();
+
+        if ($hasEvaluations || $hasResults || $hasCertificates) {
+            throw ValidationException::withMessages([
+                'registration_ids' => 'لا يمكن تغيير لجنة المتسابق بعد حفظ تقييم أو نشر نتيجة أو إصدار شهادة.',
+            ]);
+        }
     }
 
     private function eligibleRegistrations(Committee $committee)

@@ -1,0 +1,534 @@
+
+/* Official certificate preview and print surface */
+.certificate-details-page {
+    max-width: 1320px;
+    margin-inline: auto;
+}
+
+.certificate-sheet {
+    font-family: 'Hafez Cairo Certificate', 'Cairo', Tahoma, Arial, sans-serif;
+    position: relative;
+    isolation: isolate;
+    aspect-ratio: 1.414 / 1;
+    width: min(100%, 1120px);
+    margin: 0 auto;
+    padding: clamp(1.8rem, 3.15vw, 3.25rem) clamp(2rem, 6vw, 6.5rem) clamp(1.75rem, 3vw, 3.4rem);
+    overflow: visible;
+    color: #17233a;
+    text-align: center;
+    background: #fff;
+    border: 2px solid #12364a;
+    box-shadow: 0 20px 48px rgba(18, 54, 74, .14);
+}
+
+.certificate-sheet::before {
+    position: absolute;
+    z-index: -1;
+    inset: 13px;
+    content: '';
+    border: 1px solid #c7a24a;
+    pointer-events: none;
+}
+
+
+.certificate-sheet__corner {
+    position: absolute;
+    z-index: -1;
+    width: clamp(6rem, 12vw, 9rem);
+    height: clamp(4rem, 7vw, 5.75rem);
+    border-color: #147d70;
+    border-style: solid;
+    opacity: .72;
+}
+
+.certificate-sheet__corner--top {
+    inset: 25px 25px auto auto;
+    border-width: 2px 2px 0 0;
+}
+
+.certificate-sheet__corner--bottom {
+    inset: auto auto 25px 25px;
+    border-width: 0 0 2px 2px;
+}
+
+.certificate-sheet__brand {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    width: 100%;
+    color: #12364a;
+    direction: ltr;
+}
+
+
+.certificate-sheet__brand-ar {
+    grid-column: 2;
+    color: #647687;
+    direction: rtl;
+    font-size: clamp(.64rem, .95vw, .76rem);
+    text-align: right;
+}
+
+.certificate-sheet__title-zone {
+    position: relative;
+    margin-top: clamp(1.45rem, 2.8vw, 2.55rem);
+}
+
+.certificate-sheet__eyebrow {
+    margin: 0 0 .45rem;
+    color: #147d70;
+    font-size: .67rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+}
+
+.certificate-sheet__title-rule {
+    position: relative;
+    width: min(40%, 290px);
+    height: 1px;
+    margin: .45rem auto;
+    background: #c7a24a;
+}
+
+.certificate-sheet__title-rule span {
+    position: absolute;
+    inset: -3px auto auto 50%;
+    width: 6px;
+    height: 6px;
+    background: #147d70;
+    transform: translateX(-50%) rotate(45deg);
+}
+
+.certificate-sheet h2 {
+    margin: .6rem 0;
+    color: #12364a;
+    font-size: clamp(2rem, 4vw, 3.3rem);
+    font-weight: 750;
+    letter-spacing: -.03em;
+    line-height: 1.1;
+}
+
+.certificate-sheet__body {
+    position: relative;
+    max-width: 740px;
+    margin: clamp(1.7rem, 3.3vw, 3rem) auto 0;
+}
+
+.certificate-sheet__issuer,
+.certificate-sheet__recognition {
+    margin: 0;
+    color: #52677a;
+    font-size: clamp(.88rem, 1.35vw, 1rem);
+    line-height: 1.9;
+}
+
+.certificate-sheet__issuer strong {
+    color: #147d70;
+    font-weight: 800;
+}
+
+.certificate-sheet__student {
+    max-width: 100%;
+    margin: clamp(.55rem, 1.25vw, .95rem) auto;
+    overflow-wrap: anywhere;
+    color: #12364a;
+    font-size: clamp(1.5rem, 3.25vw, 2.6rem);
+    font-weight: 750;
+    letter-spacing: -.02em;
+    line-height: 1.42;
+    text-wrap: balance;
+}
+
+.certificate-sheet__competition {
+    margin: .7rem 0 .25rem;
+    color: #147d70;
+    font-size: clamp(1.06rem, 1.8vw, 1.35rem);
+    font-weight: 800;
+    line-height: 1.55;
+    text-wrap: balance;
+}
+
+.certificate-sheet__level {
+    margin: 0;
+    color: #52677a;
+    font-size: clamp(.78rem, 1.15vw, .92rem);
+}
+
+.certificate-sheet__achievement {
+    display: inline-block;
+    margin: clamp(1rem, 1.8vw, 1.35rem) 0 0;
+    padding: .34rem 1.15rem;
+    color: #12364a;
+    border-block: 1px solid #d7b965;
+    font-size: clamp(.76rem, 1.1vw, .88rem);
+    line-height: 1.8;
+}
+
+.certificate-sheet__achievement strong {
+    color: #147d70;
+}
+
+.certificate-sheet__meta {
+    position: absolute;
+    right: clamp(2rem, 6vw, 6.5rem);
+    bottom: clamp(1.75rem, 3vw, 3.4rem);
+    left: clamp(2rem, 6vw, 6.5rem);
+    display: grid;
+    grid-template-columns: 1fr 1.25fr 1fr;
+    align-items: end;
+    gap: 1rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid #cadbd7;
+    text-align: right;
+}
+
+.certificate-sheet__meta small,
+.certificate-sheet__meta strong {
+    display: block;
+}
+
+.certificate-sheet__meta small {
+    margin-bottom: .28rem;
+    color: #647687;
+    font-size: .64rem;
+}
+
+.certificate-sheet__meta strong {
+    color: #12364a;
+    font-size: .77rem;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.certificate-sheet__footer-center {
+    text-align: center;
+}
+
+.certificate-sheet__footer-center p {
+    margin: 0 0 .45rem;
+    color: #647687;
+    font-size: clamp(.62rem, .85vw, .71rem);
+    line-height: 1.55;
+}
+
+.certificate-sheet__qr {
+    text-align: left;
+}
+
+.certificate-sheet__qr img {
+    display: block;
+    width: clamp(52px, 6vw, 74px);
+    height: auto;
+    margin: 0 0 .25rem;
+}
+
+.certificate-sheet__qr small {
+    text-align: left;
+}
+
+.certificate-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-top: 1.25rem;
+}
+
+.certificate-export-note {
+    margin: .65rem 0 0;
+    color: #718096;
+    font-size: .8rem;
+    text-align: center;
+}
+
+.certificate-actions--public {
+    margin: 1rem 0 0;
+}
+
+.certificate-public-preview__main {
+    width: min(100%, 1240px);
+    margin: 0 auto;
+    padding: clamp(1rem, 3vw, 2.25rem);
+}
+
+.certificate-public-preview__toolbar {
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 1rem;
+}
+
+@media print {
+    @page {
+        size: A4 landscape;
+        margin: 7.5mm;
+    }
+
+    body.hafez-app,
+    body.certificate-public-preview {
+        background: #fff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    body.certificate-public-preview {
+        min-height: 0 !important;
+        height: auto !important;
+    }
+
+    .hafez-topbar,
+    .hafez-sidebar,
+    .hafez-breadcrumbs,
+    .hafez-page-header,
+    .certificate-page-header,
+    .no-print,
+    .certificate-actions,
+    .btn {
+        display: none !important;
+    }
+
+    .hafez-shell,
+    .hafez-content,
+    .certificate-details-page,
+    .certificate-public-preview__main {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .certificate-sheet {
+        width: 100%;
+        max-width: none;
+        min-height: 190mm;
+        box-shadow: none;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+}
+
+@media (max-width: 1399.98px) and (min-width: 768px) {
+    .certificate-sheet {
+        aspect-ratio: auto;
+        min-height: 760px;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .certificate-sheet {
+        aspect-ratio: auto;
+        min-height: 0;
+        padding: 3.25rem 1.35rem 8.75rem;
+    }
+
+    .certificate-sheet__corner--top {
+        inset: 18px 18px auto auto;
+    }
+
+    .certificate-sheet__corner--bottom {
+        inset: auto auto 18px 18px;
+    }
+
+    .certificate-sheet__meta {
+        right: 1.35rem;
+        bottom: 1.35rem;
+        left: 1.35rem;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .certificate-sheet__qr {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: .6rem;
+    }
+
+    .certificate-sheet__qr img {
+        width: 58px;
+        margin: 0;
+    }
+
+    .certificate-sheet__qr small {
+        margin: 0;
+        text-align: start;
+    }
+}
+
+
+.certificate-sheet__brand-lockup { display:flex; align-items:center; gap:8px; direction:ltr; }
+.certificate-sheet__brand-logo { display:block; width:48px; height:48px; object-fit:contain; }
+.certificate-sheet__pattern { position:absolute; z-index:-2; inset:14px; overflow:hidden; background-image:url('/brand/certificate-pattern.png'); background-repeat:repeat; background-size:74px 74px; pointer-events:none; }
+.certificate-sheet--dense .certificate-sheet__issuer,.certificate-sheet--dense .certificate-sheet__recognition { font-size:clamp(.78rem,1.2vw,.92rem); }
+.certificate-sheet--dense .certificate-sheet__student { font-size:clamp(1.45rem,2.7vw,2.2rem); line-height:1.3; }
+.certificate-sheet--dense .certificate-sheet__competition { font-size:clamp(1rem,1.55vw,1.22rem); }
+.certificate-sheet--dense .certificate-sheet__level,.certificate-sheet--dense .certificate-sheet__achievement { font-size:clamp(.72rem,1vw,.82rem); }
+
+/* Renderer-safe current platform lockup and balanced shared content zone. */
+.certificate-sheet__brand { display:block; }
+.certificate-sheet__brand-ar { width:50%; text-align:right; }
+.certificate-sheet__brand-lockup { display:block; width:160px; height:auto; object-fit:contain; }
+.certificate-sheet__body { display:table; width:100%; max-width:740px; height:82mm; margin:1.5rem auto 0; table-layout:fixed; }
+.certificate-sheet__body-content { display:table-cell; vertical-align:middle; }
+.certificate-sheet__meta { display:block; }
+.certificate-sheet__meta > table { width:100%; border-collapse:collapse; table-layout:fixed; }
+.certificate-sheet__meta > table td:first-child { width:22%; }
+.certificate-sheet__meta > table td:nth-child(2) { width:46%; }
+.certificate-sheet__meta > table td:last-child { width:32%; }
+.certificate-sheet__number strong { white-space:nowrap; font-size:.72rem; }
+.certificate-sheet__issuer,.certificate-sheet__recognition { line-height:1.8; }
+.certificate-sheet__student { margin-top:.7rem; margin-bottom:.85rem; }
+.certificate-sheet__recognition { margin-bottom:.4rem; }
+.certificate-sheet__competition { margin-top:.5rem; margin-bottom:.35rem; }
+.certificate-sheet--dense .certificate-sheet__body { height:80mm; }
+
+.certificate-sheet--ultra-dense .certificate-sheet__body { height:90mm; }
+.certificate-sheet--ultra-dense .certificate-sheet__student { font-size:1.1rem; line-height:1.18; }
+.certificate-sheet--ultra-dense .certificate-sheet__competition { font-size:.8rem; line-height:1.25; }
+.certificate-sheet--ultra-dense .certificate-sheet__issuer,.certificate-sheet--ultra-dense .certificate-sheet__recognition,.certificate-sheet--ultra-dense .certificate-sheet__level,.certificate-sheet--ultra-dense .certificate-sheet__achievement { font-size:.68rem; line-height:1.25; }
+
+@media (min-width:768px) and (max-width:1399.98px) {
+    .certificate-sheet { aspect-ratio:1.414 / 1 !important; min-height:0 !important; }
+}
+
+@media print {
+    @page {
+        size: A4 landscape;
+        margin: 0;
+    }
+
+    .certificate-sheet {
+        box-sizing:border-box !important;
+        aspect-ratio:auto !important;
+        width:260.35mm !important;
+        height:184.065mm !important;
+        min-height:184.065mm !important;
+        max-height:184.065mm !important;
+        margin:12.9675mm auto !important;
+        padding:12mm 18mm 24mm !important;
+        overflow:visible !important;
+        break-inside:avoid !important;
+        page-break-inside:avoid !important;
+    }
+    html,
+    body.hafez-app,
+    body.certificate-public-preview {
+        width:auto !important;
+        height:auto !important;
+        min-height:0 !important;
+        margin:0 !important;
+        overflow:visible !important;
+    }
+    .hafez-shell,
+    .hafez-content,
+    .certificate-details-page,
+    .certificate-public-preview__main {
+        width:auto !important;
+        height:auto !important;
+        min-height:0 !important;
+        max-width:none !important;
+        overflow:visible !important;
+        break-before:avoid !important;
+        break-after:avoid !important;
+        page-break-before:avoid !important;
+        page-break-after:avoid !important;
+    }
+    .certificate-sheet__brand-lockup { width:42mm; }
+    .certificate-sheet__title-zone { margin-top:8mm; }
+    .certificate-sheet__eyebrow { margin:0 0 2mm; font-size:8.5pt; letter-spacing:0; }
+    .certificate-sheet__title-rule { width:40%; height:.3mm; margin:2mm auto; }
+    .certificate-sheet__title-rule span { top:-1mm; width:2mm; height:2mm; }
+    .certificate-sheet h2 { margin:2mm 0; font-size:31pt; line-height:1.2; }
+    .certificate-sheet__body { width:100%; max-width:214mm; height:68mm; margin:2mm auto 0; }
+    .certificate-sheet__issuer,.certificate-sheet__recognition { font-size:11pt; line-height:1.6; }
+    .certificate-sheet__student { margin:3mm auto; font-size:25pt; line-height:1.25; }
+    .certificate-sheet__competition { margin:2mm 0 1mm; font-size:15pt; line-height:1.45; }
+    .certificate-sheet__level { font-size:10pt; line-height:1.45; }
+    .certificate-sheet__achievement { margin:3mm 0 0; padding:1mm 4mm; font-size:10pt; line-height:1.6; }
+    .certificate-sheet__meta { display:block; right:18mm; bottom:9mm; left:18mm; height:25mm; padding-top:2mm; }
+    .certificate-sheet__meta > table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; }
+    .certificate-sheet__meta small { margin-bottom:1mm; font-size:7.5pt; }
+    .certificate-sheet__meta strong { font-size:9pt; }
+    .certificate-sheet__footer-center p { margin-bottom:1mm; font-size:8pt; }
+    .certificate-sheet__qr img { width:15mm; height:15mm; }
+    .certificate-sheet--dense .certificate-sheet__body { height:68mm; }
+    .certificate-sheet--dense .certificate-sheet__student { font-size:21pt; line-height:1.2; }
+    .certificate-sheet--dense .certificate-sheet__competition { font-size:12pt; }
+    .certificate-sheet--dense .certificate-sheet__issuer,.certificate-sheet--dense .certificate-sheet__recognition { font-size:9.5pt; }
+    .certificate-sheet--dense .certificate-sheet__level,.certificate-sheet--dense .certificate-sheet__achievement { font-size:8.5pt; }
+    .certificate-sheet--ultra-dense .certificate-sheet__student { font-size:12pt; line-height:1.15; }
+    .certificate-sheet--ultra-dense .certificate-sheet__competition { font-size:7.5pt; line-height:1.2; }
+    .certificate-sheet--ultra-dense .certificate-sheet__issuer,.certificate-sheet--ultra-dense .certificate-sheet__recognition,.certificate-sheet--ultra-dense .certificate-sheet__level,.certificate-sheet--ultra-dense .certificate-sheet__achievement { font-size:7pt; line-height:1.2; }
+}
+
+.certificate-sheet--content-fit .certificate-sheet__body {
+    display:flow-root !important;
+    width:94% !important;
+    max-width:none !important;
+    height:auto !important;
+    min-height:0 !important;
+}
+
+.certificate-sheet--content-fit .certificate-sheet__body-content {
+    display:block !important;
+    vertical-align:top !important;
+}
+
+.certificate-sheet--content-fit .certificate-sheet__body-content > * {
+    font-size:var(--certificate-fit-font-size) !important;
+    line-height:var(--certificate-fit-line-height) !important;
+    margin-top:var(--certificate-fit-margin-top) !important;
+    margin-bottom:var(--certificate-fit-margin-bottom) !important;
+    padding-top:var(--certificate-fit-padding-top) !important;
+    padding-bottom:var(--certificate-fit-padding-bottom) !important;
+}
+
+@media print {
+    .certificate-sheet--content-fit .certificate-sheet__body {
+        height:auto !important;
+        min-height:0 !important;
+    }
+}
+
+/* Measure the content in print-sized units before Chrome switches media. */
+.certificate-sheet--print-measuring {
+    box-sizing:border-box !important;
+    width:260.35mm !important;
+    height:184.065mm !important;
+    min-height:184.065mm !important;
+    max-height:184.065mm !important;
+    margin:12.9675mm auto !important;
+    padding:12mm 18mm 24mm !important;
+}
+.certificate-sheet--print-measuring .certificate-sheet__brand-lockup { width:42mm; }
+.certificate-sheet--print-measuring .certificate-sheet__title-zone { margin-top:8mm; }
+.certificate-sheet--print-measuring .certificate-sheet__eyebrow { margin:0 0 2mm; font-size:8.5pt; letter-spacing:0; }
+.certificate-sheet--print-measuring .certificate-sheet__title-rule { width:40%; height:.3mm; margin:2mm auto; }
+.certificate-sheet--print-measuring .certificate-sheet__title-rule span { top:-1mm; width:2mm; height:2mm; }
+.certificate-sheet--print-measuring h2 { margin:2mm 0; font-size:31pt; line-height:1.2; }
+.certificate-sheet--print-measuring .certificate-sheet__body { width:100%; max-width:214mm; height:68mm; margin:2mm auto 0; }
+.certificate-sheet--print-measuring .certificate-sheet__issuer,
+.certificate-sheet--print-measuring .certificate-sheet__recognition { font-size:11pt; line-height:1.6; }
+.certificate-sheet--print-measuring .certificate-sheet__student { margin:3mm auto; font-size:25pt; line-height:1.25; }
+.certificate-sheet--print-measuring .certificate-sheet__competition { margin:2mm 0 1mm; font-size:15pt; line-height:1.45; }
+.certificate-sheet--print-measuring .certificate-sheet__level { font-size:10pt; line-height:1.45; }
+.certificate-sheet--print-measuring .certificate-sheet__achievement { margin:3mm 0 0; padding:1mm 4mm; font-size:10pt; line-height:1.6; }
+.certificate-sheet--print-measuring .certificate-sheet__meta { display:block; right:18mm; bottom:9mm; left:18mm; height:25mm; padding-top:2mm; }
+.certificate-sheet--print-measuring .certificate-sheet__meta > table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; }
+.certificate-sheet--print-measuring .certificate-sheet__meta small { margin-bottom:1mm; font-size:7.5pt; }
+.certificate-sheet--print-measuring .certificate-sheet__meta strong { font-size:9pt; }
+.certificate-sheet--print-measuring .certificate-sheet__footer-center p { margin-bottom:1mm; font-size:8pt; }
+.certificate-sheet--print-measuring .certificate-sheet__qr img { width:15mm; height:15mm; }
+.certificate-sheet--print-measuring.certificate-sheet--dense .certificate-sheet__body { height:68mm; }
+.certificate-sheet--print-measuring.certificate-sheet--dense .certificate-sheet__student { font-size:21pt; line-height:1.2; }
+.certificate-sheet--print-measuring.certificate-sheet--dense .certificate-sheet__competition { font-size:12pt; }
+.certificate-sheet--print-measuring.certificate-sheet--dense .certificate-sheet__issuer,
+.certificate-sheet--print-measuring.certificate-sheet--dense .certificate-sheet__recognition { font-size:9.5pt; }
+.certificate-sheet--print-measuring.certificate-sheet--dense .certificate-sheet__level,
+.certificate-sheet--print-measuring.certificate-sheet--dense .certificate-sheet__achievement { font-size:8.5pt; }
+.certificate-sheet--print-measuring.certificate-sheet--ultra-dense .certificate-sheet__student { font-size:12pt; line-height:1.15; }
+.certificate-sheet--print-measuring.certificate-sheet--ultra-dense .certificate-sheet__competition { font-size:7.5pt; line-height:1.2; }
+.certificate-sheet--print-measuring.certificate-sheet--ultra-dense .certificate-sheet__issuer,
+.certificate-sheet--print-measuring.certificate-sheet--ultra-dense .certificate-sheet__recognition,
+.certificate-sheet--print-measuring.certificate-sheet--ultra-dense .certificate-sheet__level,
+.certificate-sheet--print-measuring.certificate-sheet--ultra-dense .certificate-sheet__achievement { font-size:7pt; line-height:1.2; }

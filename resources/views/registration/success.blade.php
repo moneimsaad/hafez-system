@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>تم التسجيل | Hafez System</title>
+    <x-seo-meta title="تأكيد طلب التسجيل | سيستم حافظ" description="تم استلام طلب التسجيل. احتفظ برقم التسجيل لمتابعة حالته." canonical="/registration-success" robots="noindex,nofollow" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="hafez-auth-shell">

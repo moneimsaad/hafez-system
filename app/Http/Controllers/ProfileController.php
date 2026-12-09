@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\PlatformSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,11 +15,23 @@ class ProfileController extends Controller
     /**
      * Display the user's profile form.
      */
-    public function edit(Request $request): View
+    public function edit(Request $request, PlatformSettingsService $settings): View
     {
         return view('profile.edit', [
             'user' => $request->user(),
+            'googleSearchConsoleCode' => $settings->get('google.search_console_verification', ''),
         ]);
+    }
+
+    public function updateGoogleSearchConsole(Request $request, PlatformSettingsService $settings): RedirectResponse
+    {
+        $data = $request->validate([
+            'google_search_console_code' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/'],
+        ]);
+
+        $settings->update(['google.search_console_verification' => trim($data['google_search_console_code'] ?? '')]);
+
+        return Redirect::route('profile.edit')->with('status', 'تم تحديث إعداد Google Search Console بنجاح.');
     }
 
     /**

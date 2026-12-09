@@ -1,5 +1,7 @@
 @php
 $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform.name', 'Hafez System');
+$googleSearchConsoleCode = app(\App\Services\PlatformSettingsService::class)->get('google.search_console_verification', '');
+$integrations = app(\App\Services\IntegrationSettingsService::class)->allPublic();
 @endphp
 <!doctype html>
 <html lang="ar" dir="rtl">
@@ -7,21 +9,29 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="منصة متكاملة لإدارة مسابقات القرآن الكريم من التسجيل حتى إصدار الشهادات والتحقق منها">
-    <title>{{ $platformName }} | إدارة مسابقات حفظ القرآن الكريم</title>
+    <x-seo-meta
+        title="سيستم حافظ | إدارة مسابقات حفظ القرآن الكريم"
+        description="سيستم حافظ منصة عربية تساعد الجمعيات ومراكز التحفيظ ومنظمي المسابقات على إدارة التسجيل واللجان والتقييم والنتائج والشهادات."
+        canonical="/"
+        :schema="[[ '@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'سيستم حافظ | Hafez System', 'url' => config('seo.base_url'), 'logo' => app(\App\Services\SeoMetadata::class)->canonical(config('seo.default_image')) ], [ '@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => 'سيستم حافظ | Hafez System', 'alternateName' => 'Hafez System', 'url' => config('seo.base_url') ]]"
+    />
+    @include('components.seo-verification-tags', ['googleSearchConsoleCode' => $googleSearchConsoleCode, 'bingVerificationToken' => $integrations['bing_token']])
+    @include('components.site-icons')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
 <body class="home-page">
     <header class="home-header">
         <div class="container home-header__inner">
-            <a class="home-brand" href="{{ url('/') }}"><span><strong>{{ $platformName }}</strong><small>إدارة مسابقات حفظ القرآن</small></span></a>
+            <x-home-brand />
             <nav class="home-header__nav" aria-label="التنقل الرئيسي">
                 <a href="#competitions">تصفح المسابقات</a>
+                <a href="{{ route('features.show', 'competition-management') }}">إدارة المسابقات</a>
+                <a href="{{ route('knowledge.index') }}">مركز المعرفة</a>
                 <a href="{{ route('registrations.status') }}">متابعة التسجيل</a>
                 <a href="{{ route('certificates.verify.form') }}">التحقق من شهادة</a>
             </nav>
-            <div class="home-header__actions"><a class="btn btn-outline-success" href="{{ route('login') }}">بوابة منظمي المسابقات</a></div>
+            <div class="home-header__actions"><a class="btn btn-outline-success" href="{{ route('login') }}">دخول المنظمين</a><a class="btn btn-success" href="{{ route('organizer.register') }}" data-analytics-cta="home_header_signup">إنشاء حساب جديد</a></div>
         </div>
     </header>
 
@@ -30,10 +40,10 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
             <div class="container home-hero__grid">
                 <div class="home-hero__content">
                     <span class="home-eyebrow">منصة إدارة مسابقات القرآن الكريم</span>
-                    <h1>أدِر مسابقتك من التسجيل<br class="home-heading-break">حتى إصدار الشهادات — بدون ورقة واحدة</h1>
-                    <p class="home-hero__description">بدل الاستمارات الورقية وملفات Excel والمتابعة اليدوية، نظّم التسجيل، وزّع اللجان، اجمع الدرجات، وأصدر شهادات موثقة بـ QR — كل ذلك من مكان واحد.</p>
+                    <h1>أدِر مسابقتك من التسجيل<br class="home-heading-break">حتى إصدار الشهادات من مكان واحد</h1>
+                    <p class="home-hero__description">نظّم التسجيل، وتابع اللجان والتقييم والنتائج، وأصدر الشهادات المرتبطة بسجلات المسابقة من لوحة واحدة.</p>
                     <div class="home-actions">
-                        <a class="btn btn-success btn-lg" href="{{ route('organizer.register') }}">أنشئ حساب منظم — مجاناً</a>
+                        <a class="btn btn-success btn-lg" href="{{ route('organizer.register') }}" data-analytics-cta="home_hero_signup">أنشئ حساب منظم</a>
                         <a class="btn btn-outline-secondary btn-lg" href="#competitions">تصفح المسابقات المتاحة</a>
                     </div>
                 </div>
@@ -44,18 +54,18 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
             <div class="container">
                 <div class="home-section-heading"><span class="home-eyebrow">الفئات المستفيدة</span>
                     <h2>من يحتاج هذه المنصة؟</h2>
-                    <p>أي جهة تنظم مسابقات قرآنية وتريد التخلص من العمل اليدوي.</p>
+                    <p>للجهات التي تريد تنظيم بيانات المسابقة ومتابعة مراحلها من لوحة واحدة.</p>
                 </div>
                 <div class="home-audience-grid">
                     @foreach([
                     ['المساجد', 'نظّم مسابقات الحفظ والتكريم السنوية وتابع المشاركين والنتائج من لوحة تحكم واحدة.', '
                     <path d="M3 21h18M5 21V9l7-6 7 6v12M9 21v-6a3 3 0 0 1 6 0v6" />'],
-                    ['جمعيات ومراكز تحفيظ القرآن', 'أنشئ مسابقات بمستويات وشروط مختلفة، واستقبل التسجيلات إلكترونياً بدل الأوراق.', '
+                    ['جمعيات ومراكز تحفيظ القرآن', 'أنشئ مسابقات بمستويات وشروط مختلفة، واستقبل التسجيلات إلكترونياً عبر رابط عام.', '
                     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z" />'],
-                    ['المدارس والمؤسسات التعليمية', 'أدِر الأنشطة القرآنية وتتبع تقييمات الطلاب وأصدر شهادات موثقة بـ QR.', '
+                    ['المدارس والمؤسسات التعليمية', 'أدِر الأنشطة القرآنية وتابع التقييمات، وتحقق من الشهادات عبر رمز QR.', '
                     <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
                     <path d="M6 12v5c3 3 9 3 12 0v-5" />'],
-                    ['منظمو المسابقات المستقلون', 'أنشئ مسابقتك وشارك رابط التسجيل العام — المنصة تتولى الباقي من اللجان حتى الشهادات.', '
+                    ['منظمو المسابقات المستقلون', 'أنشئ مسابقتك وشارك رابط التسجيل العام، وتابع بقية المراحل من اللجان والتقييم حتى الشهادات.', '
                     <circle cx="12" cy="12" r="10" />
                     <polygon points="12 6 12 12 16 14" />'],
                     ] as [$title, $description, $icon])
@@ -73,8 +83,8 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
             <div class="container">
                 <div class="home-section-heading">
                     <span class="home-eyebrow">قبل المنصة وبعدها</span>
-                    <h2>من آلاف الأوراق والكشوف... إلى إدارة رقمية كاملة للمسابقة</h2>
-                    <p>تسجيلات ورقية، ملفات Excel، ولجان ودرجات تحتاج متابعة مستمرة... حتى تصبح المسابقة عبئًا يوميًا.</p>
+                    <h2>من الأوراق والكشوف إلى تنظيم رقمي أوضح للمسابقة</h2>
+                    <p>عندما تتوزع التسجيلات والملفات بين أكثر من مصدر، تصبح مراجعة المراحل والتحديثات أصعب.</p>
                 </div>
 
                 <div class="home-comparison-transform" aria-hidden="true">
@@ -106,7 +116,7 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
                                         <line x1="6" y1="6" x2="18" y2="18"></line>
                                     </svg>
                                 </span>
-                                <span><strong>التسجيل يبدأ بالأوراق</strong><small>استمارات ورقية وملفات Excel متعددة</small></span>
+                                <span><strong>عند الاعتماد على الإجراءات الورقية</strong><small>قد تتوزع البيانات بين استمارات وملفات متعددة</small></span>
                             </li>
                             <li>
                                 <span class="home-comparison-icon home-comparison-icon--cross" aria-hidden="true">
@@ -133,11 +143,11 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
                                         <line x1="6" y1="6" x2="18" y2="18"></line>
                                     </svg>
                                 </span>
-                                <span><strong>النتائج تتأخر</strong><small>ترتيب الفائزين وإصدار الشهادات يستغرق وقتًا</small></span>
+                                <span><strong>مراجعة النتائج تتطلب متابعة</strong><small>ترتيب النتائج وإصدار الشهادات يحتاجان إلى مراجعة</small></span>
                             </li>
                         </ul>
                         <div class="home-comparison-card__footer home-comparison-card__footer--before">
-                            <span><b>مثال واقعي</b><span class="home-comparison-example-context">3 جهات × 1000 طالب</span><strong class="home-comparison-example-total">3000 <small>مشارك</small></strong><small>آلاف العمليات اليدوية</small></span>
+                            <span><b>عند تعدد المشاركين</b><span class="home-comparison-example-context">تتوزع البيانات بين قوائم ومراحل مختلفة</span><strong class="home-comparison-example-total">متابعة</strong><small>تحتاج إلى تنظيم ومراجعة</small></span>
                         </div>
                     </div>
 
@@ -154,7 +164,7 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
                                         <polyline points="20 6 9 17 4 12"></polyline>
                                     </svg>
                                 </span>
-                                <span><strong>رابط واحد للتسجيل</strong><small>استقبل بيانات الطلاب مباشرة دون أوراق</small></span>
+                                <span><strong>رابط عام للتسجيل</strong><small>استقبل الطلبات وتابعها ضمن سجلات المسابقة</small></span>
                             </li>
                             <li>
                                 <span class="home-comparison-icon home-comparison-icon--check" aria-hidden="true">
@@ -178,7 +188,7 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
                                         <polyline points="20 6 9 17 4 12"></polyline>
                                     </svg>
                                 </span>
-                                <span><strong>نتائج فورية وشهادات موثقة</strong><small>أصدرها بسرعة وتحقق منها عبر QR</small></span>
+                                <span><strong>نتائج للمراجعة وشهادات قابلة للتحقق</strong><small>راجع النتائج، ثم أصدر الشهادات المستحقة وتحقق منها عبر QR</small></span>
                             </li>
                         </ul>
                         <div class="home-comparison-card__footer home-comparison-card__footer--after">
@@ -193,13 +203,13 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
             <div class="container">
                 <div class="home-section-heading"><span class="home-eyebrow">الحل: دورة عمل متكاملة</span>
                     <h2>كل مراحل المسابقة مترابطة في نظام واحد</h2>
-                    <p>بدل التنقل بين الأوراق والملفات، كل خطوة تنتقل تلقائياً إلى التي بعدها — من الإنشاء حتى التحقق.</p>
+                    <p>تابع مراحل المسابقة المترابطة من الإنشاء والتسجيل إلى التقييم والنتائج والتحقق من الشهادات.</p>
                 </div>
                 <div class="home-workflow-stepper">
                     <div class="home-stepper-line" aria-hidden="true"></div>
                     <div class="home-stepper-track">
                         @foreach([
-                        ['إنشاء المسابقة', 'حدد المعلومات والتواريخ وانشر'], ['المستويات والشروط', 'ضع شروط الحفظ والعمر والدرجات'], ['استقبال التسجيلات', 'رابط عام للطلاب ومراجعة فورية'], ['تنظيم اللجان', 'وزّع المشاركين على لجان الاختبار'], ['التقييم الإلكتروني', 'أدخل الدرجات وراجعها مباشرة'], ['إعلان النتائج', 'الترتيب والفائزون يظهرون آلياً'], ['الشهادات والتحقق', 'إصدار فوري وتحقق بـ QR'],
+                        ['إنشاء المسابقة', 'أدخل معلومات المسابقة وتواريخها'], ['المستويات والشروط', 'حدد نطاقات الحفظ والعمر والدرجات'], ['استقبال التسجيلات', 'شارك رابط التسجيل وراجع الطلبات'], ['تنظيم اللجان', 'وزّع المشاركين المقبولين على لجان الاختبار'], ['التقييم الإلكتروني', 'أدخل درجات الحكام وتابعها'], ['إعلان النتائج', 'راجع النتائج واعتمدها وفق إجراءات المسابقة'], ['الشهادات والتحقق', 'أصدر الشهادات المستحقة وتحقق منها عبر QR'],
                         ] as $index => [$title, $description])
                         <div class="home-stepper-item"><span class="home-stepper-badge">{{ $index + 1 }}</span>
                             <div class="home-stepper-content">
@@ -217,15 +227,15 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
             <div class="container">
                 <div class="home-section-heading"><span class="home-eyebrow">ماذا يمكنك فعله</span>
                     <h2>كل ما تحتاجه لإدارة المسابقة</h2>
-                    <p>أدوات عملية تغطي كل مرحلة — بدون تطبيقات إضافية أو ملفات خارجية.</p>
+                    <p>أدوات عملية لمتابعة مراحل المسابقة ضمن لوحة واحدة.</p>
                 </div>
                 <div class="home-features-grid">
                     @foreach([
-                    ['أنشئ مسابقتك بدقائق', 'حدد التفاصيل والمستويات والشروط وانشر رابط التسجيل فوراً.', '
+                    ['جهّز مسابقتك', 'أدخل التفاصيل والمستويات والشروط، ثم شارك رابط التسجيل بعد نشر المسابقة.', '
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                     <polyline points="14 2 14 8 20 8" />
                     <line x1="16" y1="13" x2="8" y2="13" />'],
-                    ['استقبل التسجيلات إلكترونياً', 'رابط عام يسجل منه الطلاب مباشرة — بدون استمارات ورقية أو إدخال يدوي.', '
+                    ['استقبل طلبات التسجيل', 'استخدم رابط التسجيل العام لمراجعة الطلبات وإدارتها من لوحة المنظم.', '
                     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                     <circle cx="9" cy="7" r="4" />
                     <line x1="19" y1="8" x2="19" y2="14" />
@@ -234,18 +244,18 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                     <circle cx="9" cy="7" r="4" />
                     <rect x="15" y="4" width="7" height="6" rx="1" />'],
-                    ['تقييم إلكتروني ومتابعة الدرجات', 'أدخل درجات الحكام وراجعها — بدون كشوف ورقية أو حسابات يدوية.', '
+                    ['تقييم إلكتروني ومتابعة الدرجات', 'سجّل درجات الحكام وتابع نتائج التقييم داخل النظام.', '
                     <path d="M4 19h16" />
                     <path d="M4 15h16" />
                     <path d="M4 11h16" />
                     <path d="M4 7h16" />
                     <path d="M8 3v18" />'],
-                    ['إعلان النتائج وترتيب الفائزين', 'النظام يحسب الدرجات ويرتب المتسابقين آلياً — اعتمد النتائج بضغطة.', '
+                    ['مراجعة النتائج واعتمادها', 'استعرض الدرجات والترتيب، ثم اعتمد النتائج من صفحة النتائج.', '
                     <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
                     <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
                     <path d="M4 22h16" />
                     <path d="M18 2H6v7a6 6 0 0 0 12 0V2z" />'],
-                    ['شهادات موثقة بـ QR', 'أصدر شهادات لجميع المشاركين وتحقق من صحتها بكود QR فريد.', '
+                    ['شهادات قابلة للتحقق بـ QR', 'أصدر الشهادات المستحقة وفق نتائج المسابقة، وتحقق منها عبر رمز QR.', '
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                     <polyline points="9 12 11 14 15 10" />'],
                     ] as [$title, $description, $icon])
@@ -302,7 +312,7 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
                 <div class="home-final-cta__content">
                     <h2>مسابقتك القادمة تستحق نظاماً يديرها</h2>
                     <p>أنشئ حساب منظم وابدأ إعداد مسابقتك — من التسجيل حتى الشهادات.</p>
-                    <div class="home-actions"><a class="btn btn-success btn-lg" href="{{ route('organizer.register') }}">أنشئ حساب منظم — مجاناً</a><a class="btn btn-outline-light btn-lg" href="#competitions">تصفح المسابقات المتاحة</a></div>
+                    <div class="home-actions"><a class="btn btn-success btn-lg" href="{{ route('organizer.register') }}" data-analytics-cta="home_footer_signup">أنشئ حساب منظم</a><a class="btn btn-outline-light btn-lg" href="#competitions">تصفح المسابقات المتاحة</a></div>
                 </div>
             </div>
         </section>
@@ -311,7 +321,7 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
     <footer class="home-footer">
         <div class="container">
             <div class="home-footer__top">
-                <div class="home-footer__brand"><a class="home-brand" href="{{ url('/') }}"><span><strong>{{ $platformName }}</strong><small>منصة إدارة مسابقات القرآن الكريم</small></span></a></div>
+                <div class="home-footer__brand"><x-home-brand /></div>
                 <div class="home-footer__links-group">
                     <h4>روابط مهمة</h4>
                     <nav class="home-footer__links" aria-label="روابط مهمة"><a href="{{ url('/') }}">الرئيسية</a><a href="#competitions">المسابقات</a><a href="{{ route('registrations.status') }}">متابعة التسجيل</a><a href="{{ route('certificates.verify.form') }}">التحقق من الشهادة</a></nav>
@@ -326,9 +336,13 @@ $platformName = app(\App\Services\PlatformSettingsService::class)->get('platform
                             <path d="M5.2 3.5a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0ZM1.1 8h3.9v12.5H1.1V8Zm6.3 0h3.7v1.7h.1c.5-1 1.8-2 3.7-2 3.9 0 4.6 2.5 4.6 5.8v7h-3.9v-6.2c0-1.5 0-3.4-2.1-3.4s-2.4 1.6-2.4 3.3v6.3H7.4V8Z" />
                         </svg></a></nav>
             </div>
-            <div class="home-footer__bottom"><span class="home-footer__tagline">منصة إدارة مسابقات القرآن الكريم بسهولة</span><span>© {{ $platformName }} {{ now()->year }}</span></div>
+            <div class="home-footer__bottom"><span class="home-footer__tagline">نظّم مسابقات حفظ القرآن من التسجيل إلى الشهادات في منصة واحدة.</span><span>© {{ $platformName }} {{ now()->year }}</span></div>
         </div>
     </footer>
+    @if($integrations['ga_enabled'] && preg_match('/^G-[A-Z0-9]{10}$/', (string) $integrations['ga_id']))
+        <div class="container py-2 small"><p>الخصوصية: لا تُحمّل الإحصائيات الاختيارية إلا بعد موافقتك. لا نرسل بيانات النماذج أو الأشخاص، ويمكنك سحب الموافقة.</p><button type="button" id="analytics-consent-manage" class="btn btn-sm btn-outline-secondary">تغيير تفضيلات الإحصائيات</button></div>
+    @endif
+    @include('components.analytics-consent', ['integrations' => $integrations])
 </body>
 
 </html>

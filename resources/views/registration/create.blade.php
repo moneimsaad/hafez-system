@@ -3,23 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>تسجيل طالب | Hafez System</title>
+@if(isset($selectedCompetition) && $selectedCompetition->creator?->username && $selectedCompetition->competition_number)
+<x-seo-meta :title="'التسجيل في '.$selectedCompetition->title.' | سيستم حافظ'" description="التفاصيل وشروط التسجيل في المسابقة القرآنية." :canonical="'/competitions/'.rawurlencode($selectedCompetition->creator->username).'/'.$selectedCompetition->competition_number.'/register'" robots="index,follow" />
+@else
+<x-seo-meta title="تسجيل متسابق في مسابقة قرآنية | سيستم حافظ" description="اختر المسابقة والمستوى وأرسل طلب التسجيل إلى الجهة المنظمة." canonical="/registrations/create" robots="noindex,follow" />
+@endif
 @vite(['resources/css/app.css','resources/js/app.js'])</head>
 <body class="hafez-auth-shell">
 <main class="container py-4 py-lg-5">
 @php($registrationOpen = $registrationOpen ?? true)
 @php($registrationClosed = isset($selectedCompetition) && ! $registrationOpen)
 @php($registrationStatus = $registrationStatus ?? (isset($selectedCompetition) ? $selectedCompetition->display_status : null))
-@php($registrationReason = match ($registrationStatus) {
-    'انتهى التسجيل' => 'انتهاء الفترة المحددة للتسجيل.',
-    'مغلق' => 'تم إغلاق التسجيل من إدارة المسابقة.',
-    'موقوفة' => 'تم إيقاف التسجيل مؤقتاً.',
-    'مؤرشفة' => 'المسابقة مؤرشفة حالياً.',
-    'جاري الاختبارات' => 'انتهت فترة التسجيل وبدأت مرحلة التقييم.',
-    'منتهية' => 'انتهت فترة التسجيل والاختبارات.',
-    'قريباً' => 'لم تبدأ الفترة المحددة للتسجيل بعد.',
-    default => 'التسجيل غير متاح حالياً.',
-})
+@php($registrationMessage = $registrationMessage ?? 'التسجيل غير متاح حالياً.')
+@php($registrationTone = $registrationTone ?? 'warning')
 <div class="row justify-content-center">
 <div class="col-12 col-xl-10">
 <div class="hafez-auth-brand text-center mb-4">
@@ -27,15 +23,14 @@
 <p>{{ isset($selectedCompetition) ? 'أدخل البيانات الأساسية لإرسال طلب التسجيل في هذه المسابقة.' : 'اختر المسابقة والمستوى ثم أدخل البيانات الأساسية للتسجيل.' }}</p>
 </div>
 @if($registrationClosed)
-<div class="alert alert-danger hafez-registration-closed-alert mb-4" role="alert">
+<div class="alert alert-{{ $registrationTone }} hafez-registration-closed-alert mb-4" role="status">
     <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-3">
         <div>
-            <h2 class="h4 mb-2">تم إغلاق التسجيل</h2>
-            <p class="mb-0">انتهت فترة التسجيل في هذه المسابقة ولا يمكن إرسال طلبات جديدة حالياً.</p>
+            <h2 class="h4 mb-2">التسجيل غير متاح حالياً</h2>
+            <p class="mb-0">{{ $registrationMessage }}</p>
         </div>
         <div class="text-sm-end small">
-            <div class="mb-2"><span class="fw-bold">الحالة الحالية:</span> <span class="badge text-bg-danger">{{ $registrationStatus }}</span></div>
-            <div><span class="fw-bold">السبب:</span> <span>{{ $registrationReason }}</span></div>
+            <div class="mb-2"><span class="fw-bold">حالة التسجيل:</span> <span class="badge text-bg-{{ $registrationTone }}">{{ $registrationStatus }}</span></div>
         </div>
     </div>
 </div>
@@ -77,13 +72,13 @@
     @endif
 </section>
 @endif
-<form method="POST" action="{{ route('registrations.store') }}" class="card hafez-card border-0 {{ $registrationClosed ? 'registration-form-closed' : '' }}" novalidate data-hafez-submit @if($registrationClosed) aria-disabled="true" @endif>
+<form method="POST" action="{{ route('registrations.store') }}" class="card hafez-card border-0 {{ $registrationClosed ? 'registration-form-closed' : '' }}" novalidate data-hafez-submit @if(! $registrationClosed) data-focus-first-invalid @endif @if($registrationClosed) aria-disabled="true" @endif>
 @csrf<div class="card-body p-4 p-lg-5">
 @if(! $registrationClosed)<x-ui.validation-errors />@endif
 <div class="row g-3">
 @if(isset($selectedCompetition))
 <input type="hidden" name="competition_id" value="{{ $selectedCompetition->id }}">
-<div class="col-12"><div class="alert alert-info mb-0"><strong>المسابقة:</strong> {{ $selectedCompetition->title }}</div></div>
+<div class="col-12"><div class="alert alert-info mb-0"><strong>المسابقة:</strong> {{ $selectedCompetition->title }}</div>@error('competition_id')<div class="invalid-feedback d-block" role="alert">{{ $message }}</div>@enderror</div>
 @else
 <div class="col-md-6">
 <x-ui.select-input name="competition_id" label="المسابقة" :options="$competitions->pluck('title','id')->all()" :required="true" />
@@ -91,16 +86,16 @@
 @endif
 @if(isset($selectedCompetition))
 <div class="col-12">
-<fieldset class="hafez-registration-levels" aria-describedby="branch-help" @if($registrationClosed) aria-disabled="true" @endif>
+<fieldset class="hafez-registration-levels @error('branch_id') is-invalid @enderror" aria-describedby="branch-help" @if($errors->has('branch_id')) aria-invalid="true" @endif @if($registrationClosed) aria-disabled="true" @endif>
 <legend class="form-label mb-2">{{ $registrationClosed ? 'مستويات المسابقة (للاطلاع فقط)' : 'اختر مستوى المسابقة' }} @if(! $registrationClosed)<span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">مطلوب</span>@endif</legend>
 <div class="row g-3">
 @foreach($selectedCompetition->competitionBranches as $branch)
 @php($ageCondition = $branch->min_age !== null && $branch->max_age !== null ? "من {$branch->min_age} إلى {$branch->max_age} سنة" : ($branch->min_age !== null ? "من {$branch->min_age} سنوات فأكثر" : ($branch->max_age !== null ? "حتى {$branch->max_age} سنة" : 'لا يوجد شرط عمر محدد')))
-<div class="col-12 col-lg-6"><label class="hafez-registration-level-card d-block h-100 {{ old('branch_id') == $branch->id ? 'is-selected' : '' }}" for="branch_{{ $branch->id }}"><span class="d-flex align-items-start gap-2"><input class="form-check-input mt-1" type="radio" id="branch_{{ $branch->id }}" name="branch_id" value="{{ $branch->id }}" required data-level-option data-level-name="{{ $branch->name }}" data-memorization="{{ $branch->memorization_amount }}" data-min-age="{{ $branch->min_age }}" data-max-age="{{ $branch->max_age }}" @checked(old('branch_id') == $branch->id) @disabled($registrationClosed)><span><strong class="d-block">{{ $branch->name }}</strong><span class="d-block small mt-2"><span class="text-muted">مقدار الحفظ:</span> {{ $branch->memorization_amount }}</span><span class="d-block small mt-1"><span class="text-muted">الفئة العمرية:</span> {{ $ageCondition }}</span>@if(filled($branch->description))<span class="d-block small text-muted mt-2">{{ $branch->description }}</span>@endif</span></span></label></div>
+<div class="col-12 col-lg-6"><label class="hafez-registration-level-card d-block h-100 {{ old('branch_id') == $branch->id ? 'is-selected' : '' }}" for="branch_{{ $branch->id }}"><span class="d-flex align-items-start gap-2"><input class="form-check-input mt-1 @error('branch_id') is-invalid @enderror" type="radio" id="branch_{{ $branch->id }}" name="branch_id" value="{{ $branch->id }}" required data-level-option data-level-name="{{ $branch->name }}" data-memorization="{{ $branch->memorization_amount }}" data-min-age="{{ $branch->min_age }}" data-max-age="{{ $branch->max_age }}" @if($errors->has('branch_id')) aria-invalid="true" @endif @checked(old('branch_id') == $branch->id) @disabled($registrationClosed)><span><strong class="d-block">{{ $branch->name }}</strong><span class="d-block small mt-2"><span class="text-muted">مقدار الحفظ:</span> {{ $branch->memorization_amount }}</span><span class="d-block small mt-1"><span class="text-muted">الفئة العمرية:</span> {{ $ageCondition }}</span>@if(filled($branch->description))<span class="d-block small text-muted mt-2">{{ $branch->description }}</span>@endif</span></span></label></div>
 @endforeach
 </div>
 <div id="branch-help" class="form-text mt-2">راجع شروط المستوى قبل اختيار المستوى المناسب للطالب.</div>
-@error('branch_id')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
+@error('branch_id')<div class="invalid-feedback d-block mt-2" role="alert">{{ $message }}</div>@enderror
 </fieldset>
 <div id="level-conditions" class="alert alert-light border mt-3 d-none" role="status"><strong>المستوى المختار</strong><div id="level-conditions-text" class="small mt-1"></div></div>
 </div>
@@ -120,7 +115,8 @@
 <h2 class="h6 text-success border-bottom pb-2 mt-2">بيانات الطالب</h2>
 </div>
 <div class="col-md-6">
-<x-ui.text-input name="full_name" label="الاسم بالكامل" :required="true" :disabled="$registrationClosed" aria-describedby="full-name-help" />
+<x-ui.text-input name="full_name" label="الاسم بالكامل" :required="true" :disabled="$registrationClosed" aria-describedby="full-name-help @if($errors->has('student')) student-registration-error @endif" />
+@error('student')<div id="student-registration-error" class="invalid-feedback d-block" role="alert">{{ $message }}</div>@enderror
 <div id="full-name-help" class="form-text">اكتب الاسم كما تريد أن يظهر في شهادة التقدير.</div>
 </div>
 <div class="col-md-6">
@@ -175,7 +171,7 @@
     </span>
     <div>
         <strong class="d-block">التسجيل مغلق</strong>
-        <span>التسجيل غير متاح حالياً. لا يمكن إرسال طلبات تسجيل جديدة في الوقت الحالي.</span>
+        <span>{{ $registrationMessage }}</span>
     </div>
 </div>
 @else

@@ -4,6 +4,8 @@ use App\Models\Competition;
 use App\Models\CompetitionBranch;
 use App\Models\CompetitionLevel;
 use App\Models\CompetitionLevelAssignment;
+use App\Models\Registration;
+use App\Models\Student;
 use App\Models\User;
 
 function reusableLevelCompetition(User $owner): Competition
@@ -138,4 +140,196 @@ test('legacy competition levels URL redirects to canonical reusable levels page'
 
     $this->actingAs($owner)->get('/competition-levels')
         ->assertRedirect(route('competition-branches.index'));
+});
+
+test('organizer can create a reusable level from a competition and link it to multiple competitions', function () {
+    $owner = User::factory()->create(['role' => 'User', 'status' => 'active']);
+    $first = reusableLevelCompetition($owner);
+    $second = reusableLevelCompetition($owner);
+
+    $this->actingAs($owner)->get(route('competition-branches.create', ['competition_id' => $first->id]))
+        ->assertOk()
+        ->assertSee('المسابقة الحالية')
+        ->assertSee('name="competition_ids[]" value="'.$first->id.'" checked', false);
+
+    $payload = reusableLevelPayload([
+        'competition_ids' => [$first->id, $second->id],
+        'current_competition_id' => $first->id,
+    ]);
+    $this->post(route('competition-branches.store'), $payload)
+        ->assertRedirect(route('competitions.show', $first->id));
+
+    $level = CompetitionLevel::query()->where('name', 'مستوى مستقل')->firstOrFail();
+    expect($level->competitions()->pluck('competitions.id')->sort()->values()->all())
+        ->toBe(collect([$first->id, $second->id])->sort()->values()->all())
+        ->and(CompetitionBranch::query()->where('competition_level_id', $level->id)->count())->toBe(2);
+
+    $this->get(route('competition-branches.edit', $level))
+        ->assertOk()
+        ->assertSee('المسابقات المرتبطة بهذا المستوى')
+        ->assertSee('name="competition_ids[]" value="'.$second->id.'" checked', false);
+
+    $payload['competition_ids'] = [$second->id];
+    $payload['current_competition_id'] = null;
+    $this->put(route('competition-branches.update', $level), $payload)
+        ->assertRedirect(route('competition-branches.index'));
+
+    expect($level->fresh()->competitions()->pluck('competitions.id')->all())->toBe([$second->id])
+        ->and(CompetitionBranch::query()->where('competition_id', $first->id)->where('competition_level_id', $level->id)->exists())->toBeFalse()
+        ->and(CompetitionBranch::query()->where('competition_id', $second->id)->where('competition_level_id', $level->id)->exists())->toBeTrue();
+});
+
+test('removing a level competition is rejected when its compatibility branch has registrations', function () {
+    $owner = User::factory()->create(['role' => 'User', 'status' => 'active']);
+    $competition = reusableLevelCompetition($owner);
+    $level = CompetitionLevel::create([
+        'name' => 'مستوى محفوظ', 'memorization_amount' => 'خمسة أجزاء', 'type' => 'organizer', 'created_by' => $owner->id,
+        'status' => 'active', 'default_min_age' => 8, 'default_max_age' => 15, 'default_total_score' => 100, 'default_passing_score' => 60,
+    ]);
+    $branch = CompetitionBranch::create([
+        'competition_id' => $competition->id, 'competition_level_id' => $level->id, 'name' => $level->name,
+        'memorization_amount' => $level->memorization_amount, 'min_age' => 8, 'max_age' => 15, 'total_score' => 100, 'passing_score' => 60,
+    ]);
+    CompetitionLevelAssignment::create(['competition_id' => $competition->id, 'competition_level_id' => $level->id, 'min_age' => 8, 'max_age' => 15, 'total_score' => 100, 'passing_score' => 60]);
+    $student = Student::create([
+        'full_name' => 'Synthetic Level Student', 'birth_date' => '2012-01-01', 'gender' => 'male', 'phone' => '01000000000',
+        'parent_phone' => '01000000001', 'address' => 'Test', 'city' => 'Test', 'center_name' => 'Test',
+    ]);
+    Registration::create([
+        'competition_id' => $competition->id, 'branch_id' => $branch->id, 'student_id' => $student->id,
+        'status' => 'approved', 'registered_at' => now(),
+    ]);
+
+    $this->actingAs($owner)->from(route('competition-branches.edit', $level))
+        ->put(route('competition-branches.update', $level), reusableLevelPayload([
+            'competition_ids' => [], 'name' => $level->name, 'description' => null,
+            'memorization_amount' => $level->memorization_amount,
+        ]))
+        ->assertRedirect()
+        ->assertSessionHasErrors('competition_ids');
+
+    expect($level->fresh()->assignments()->where('competition_id', $competition->id)->exists())->toBeTrue()
+        ->and($branch->fresh())->not->toBeNull()
+        ->and($branch->registrations()->count())->toBe(1);
+});
+
+test('organizer cannot link a reusable level to a competition they do not control', function () {
+    $owner = User::factory()->create(['role' => 'User', 'status' => 'active']);
+    $other = User::factory()->create(['role' => 'User', 'status' => 'active']);
+    $foreignCompetition = reusableLevelCompetition($other);
+    $payload = reusableLevelPayload(['competition_ids' => [$foreignCompetition->id]]);
+
+    $this->actingAs($owner)->from(route('competition-branches.create'))
+        ->post(route('competition-branches.store'), $payload)
+        ->assertRedirect()
+        ->assertSessionHasErrors('competition_ids');
+
+    expect(CompetitionLevel::query()->where('name', 'مستوى مستقل')->exists())->toBeFalse()
+        ->and(CompetitionBranch::query()->where('competition_id', $foreignCompetition->id)->exists())->toBeFalse();
+});
+
+test('competition detail opens multi-level selection with owned defaults and reusable levels only', function () {
+    $owner = User::factory()->create(['role' => 'User', 'status' => 'active']);
+    $other = User::factory()->create(['role' => 'User', 'status' => 'active']);
+    $competition = reusableLevelCompetition($owner);
+    $defaultLevel = CompetitionLevel::create([
+        'name' => 'مستوى افتراضي للمنظم', 'memorization_amount' => 'خمسة أجزاء', 'type' => 'organizer',
+        'created_by' => $owner->id, 'default_key' => 'five_parts', 'status' => 'active',
+        'default_min_age' => 7, 'default_max_age' => 15, 'default_total_score' => 100, 'default_passing_score' => 60,
+    ]);
+    $customLevel = CompetitionLevel::create([
+        'name' => 'مستوى أنشأه المنظم', 'memorization_amount' => 'ثمانية أجزاء', 'description' => 'وصف المستوى',
+        'type' => 'organizer', 'created_by' => $owner->id, 'status' => 'active',
+    ]);
+    CompetitionLevel::create([
+        'name' => 'مستوى منظم آخر', 'memorization_amount' => 'جزء عم', 'type' => 'organizer',
+        'created_by' => $other->id, 'status' => 'active',
+    ]);
+
+    $this->actingAs($owner)->get(route('competitions.show', $competition))
+        ->assertOk()
+        ->assertSee('إضافة مستوى')
+        ->assertDontSee('إضافة مستوى جديد');
+    $this->get(route('competitions.levels.add-existing', $competition))
+        ->assertOk()
+        ->assertSee('إضافة مستويات للمسابقة')
+        ->assertSee('مستوى افتراضي للمنظم')
+        ->assertSee('مستوى أنشأه المنظم')
+        ->assertSee('name="competition_level_ids[]"', false)
+        ->assertSee('المحدد: 0')
+        ->assertSee('disabled>ربط المستويات المحددة', false)
+        ->assertSee(route('competition-branches.create', ['competition_id' => $competition->id]), false)
+        ->assertDontSee('مستوى منظم آخر');
+
+    expect($defaultLevel->fresh()->assignments)->toBeEmpty()
+        ->and($customLevel->fresh()->assignments)->toBeEmpty();
+});
+
+test('organizer can attach multiple owned levels without duplication and reuse a level across competitions', function () {
+    $owner = User::factory()->create(['role' => 'User', 'status' => 'active']);
+    $first = reusableLevelCompetition($owner);
+    $second = reusableLevelCompetition($owner);
+    $alreadyLinked = CompetitionLevel::create([
+        'name' => 'مستوى مرتبط مسبقاً', 'memorization_amount' => 'ثلاثة أجزاء', 'type' => 'organizer',
+        'created_by' => $owner->id, 'status' => 'active', 'default_min_age' => 8, 'default_max_age' => 16,
+        'default_total_score' => 100, 'default_passing_score' => 60,
+    ]);
+    $newDefault = CompetitionLevel::create([
+        'name' => 'مستوى افتراضي جديد', 'memorization_amount' => 'خمسة أجزاء', 'type' => 'organizer',
+        'created_by' => $owner->id, 'status' => 'active', 'default_key' => 'five_parts',
+        'default_min_age' => 7, 'default_max_age' => 15, 'default_total_score' => 100, 'default_passing_score' => 60,
+    ]);
+    $custom = CompetitionLevel::create([
+        'name' => 'مستوى خاص بلا قيم افتراضية', 'memorization_amount' => 'سبعة أجزاء', 'type' => 'organizer',
+        'created_by' => $owner->id, 'status' => 'active',
+    ]);
+    $originalBranch = CompetitionBranch::create([
+        'competition_id' => $first->id, 'competition_level_id' => $alreadyLinked->id, 'name' => $alreadyLinked->name,
+        'memorization_amount' => $alreadyLinked->memorization_amount, 'min_age' => 8, 'max_age' => 16, 'total_score' => 100, 'passing_score' => 60,
+    ]);
+    CompetitionLevelAssignment::create([
+        'competition_id' => $first->id, 'competition_level_id' => $alreadyLinked->id,
+        'min_age' => 8, 'max_age' => 16, 'total_score' => 100, 'passing_score' => 60,
+    ]);
+
+    $response = $this->actingAs($owner)->post(route('competitions.levels.attach', $first), [
+        'competition_level_ids' => [$alreadyLinked->id, $newDefault->id, $custom->id],
+    ]);
+    $response->assertRedirect(route('competitions.show', $first))->assertSessionHas('status');
+
+    expect(CompetitionLevelAssignment::where('competition_id', $first->id)->count())->toBe(3)
+        ->and(CompetitionBranch::where('competition_id', $first->id)->count())->toBe(3)
+        ->and($originalBranch->fresh())->not->toBeNull()
+        ->and($custom->fresh()->only(['name', 'default_min_age', 'default_total_score']))->toMatchArray([
+            'name' => 'مستوى خاص بلا قيم افتراضية', 'default_min_age' => null, 'default_total_score' => null,
+        ]);
+
+    $this->post(route('competitions.levels.attach', $first), ['competition_level_ids' => [$newDefault->id]])
+        ->assertRedirect(route('competitions.show', $first));
+    expect(CompetitionLevelAssignment::where('competition_id', $first->id)->where('competition_level_id', $newDefault->id)->count())->toBe(1)
+        ->and(CompetitionBranch::where('competition_id', $first->id)->where('competition_level_id', $newDefault->id)->count())->toBe(1);
+
+    $this->post(route('competitions.levels.attach', $second), ['competition_level_ids' => [$newDefault->id]])
+        ->assertRedirect(route('competitions.show', $second));
+    expect(CompetitionLevelAssignment::where('competition_level_id', $newDefault->id)->count())->toBe(2)
+        ->and(CompetitionBranch::where('competition_level_id', $newDefault->id)->count())->toBe(2);
+});
+
+test('selection endpoint rejects foreign levels and requires at least one selection', function () {
+    $owner = User::factory()->create(['role' => 'User', 'status' => 'active']);
+    $other = User::factory()->create(['role' => 'User', 'status' => 'active']);
+    $competition = reusableLevelCompetition($owner);
+    $foreignLevel = CompetitionLevel::create([
+        'name' => 'مستوى خاص بمنظم آخر', 'memorization_amount' => 'جزءان', 'type' => 'organizer',
+        'created_by' => $other->id, 'status' => 'active',
+    ]);
+
+    $this->actingAs($owner)->from(route('competitions.levels.add-existing', $competition))
+        ->post(route('competitions.levels.attach', $competition), ['competition_level_ids' => [$foreignLevel->id]])
+        ->assertRedirect()->assertSessionHasErrors('competition_level_ids');
+    $this->post(route('competitions.levels.attach', $competition), ['competition_level_ids' => []])
+        ->assertRedirect()->assertSessionHasErrors('competition_level_ids');
+
+    expect(CompetitionLevelAssignment::where('competition_id', $competition->id)->exists())->toBeFalse()
+        ->and(CompetitionBranch::where('competition_id', $competition->id)->exists())->toBeFalse();
 });

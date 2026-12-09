@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\Certificate;
 use App\Models\Competition;
+use App\Models\Registration;
+use App\Models\User;
 use App\Services\ReportService;
 
 class DashboardController extends Controller
@@ -37,9 +40,32 @@ class DashboardController extends Controller
             });
         }
 
+        $platform = null;
+        $recentUsers = collect();
+        $recentCompetitions = collect();
+        if ($user->role === 'Platform Admin') {
+            $platform = [
+                'users' => User::count(),
+                'active_users' => User::where('status', 'active')->count(),
+                'suspended_users' => User::where('status', 'inactive')->count(),
+                'verified_users' => User::whereNotNull('email_verified_at')->count(),
+                'competitions' => Competition::count(),
+                'open_competitions' => Competition::whereIn('status', ['Registration Open', 'Open for Registration', 'active'])->count(),
+                'ongoing_competitions' => Competition::whereIn('status', ['In Progress', 'Ongoing'])->count(),
+                'completed_competitions' => Competition::whereIn('status', ['Completed', 'completed'])->count(),
+                'registrations' => Registration::count(),
+                'certificates' => Certificate::count(),
+            ];
+            $recentUsers = User::latest()->limit(6)->get(['id', 'name', 'email', 'created_at']);
+            $recentCompetitions = Competition::with('creator:id,name')->latest()->limit(6)->get();
+        }
+
         return view('dashboard.index', [
             'statistics' => $reports->statistics($user),
             'activities' => $activities->limit(10)->get(),
+            'platform' => $platform,
+            'recentUsers' => $recentUsers,
+            'recentCompetitions' => $recentCompetitions,
         ]);
     }
 }

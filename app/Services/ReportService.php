@@ -3,13 +3,13 @@
 namespace App\Services;
 
 use App\Models\Certificate;
-use App\Models\Competition;
 use App\Models\Committee;
+use App\Models\Competition;
+use App\Models\CompetitionBranch;
 use App\Models\Evaluation;
 use App\Models\Registration;
 use App\Models\Result;
 use App\Models\Student;
-use App\Models\CompetitionBranch;
 use App\Models\User;
 
 class ReportService
@@ -18,6 +18,7 @@ class ReportService
     {
         $competition = $this->competitionScope($user);
         $competitionIds = (clone $competition)->select('id');
+
         return [
             'users' => $user->role === 'Platform Admin' ? User::query()->count() : null,
             'competitions' => (clone $competition)->count(),
@@ -37,19 +38,27 @@ class ReportService
 
     public function competitionReport(User $user)
     {
-        return $this->competitionScope($user)->withCount(['competitionBranches', 'registrations', 'committees', 'evaluations', 'results', 'certificates'])->latest()->paginate(15, ['*'], 'competitions_page');
+        return $this->competitionScope($user)
+            ->withCount(['competitionBranches', 'registrations', 'committees', 'evaluations', 'results', 'certificates'])
+            ->latest()
+            ->paginate(15, ['*'], 'competitions_page')
+            ->withQueryString();
     }
 
     public function registrationReport(User $user)
     {
         $query = Registration::with(['student', 'competition', 'competitionBranch'])->latest('registered_at');
-        return $this->scopeByCompetition($query, $user)->paginate(15, ['*'], 'registrations_page');
+
+        return $this->scopeByCompetition($query, $user)
+            ->paginate(15, ['*'], 'registrations_page')
+            ->withQueryString();
     }
 
     public function resultsSummary(User $user): array
     {
         $query = Result::query();
         $query = $this->scopeByCompetition($query, $user);
+
         return $query->selectRaw('result_status, COUNT(*) as total')->groupBy('result_status')->pluck('total', 'result_status')->all();
     }
 
@@ -57,6 +66,7 @@ class ReportService
     {
         $query = Certificate::query();
         $query = $this->scopeByCompetition($query, $user);
+
         return $query->selectRaw('certificate_type, COUNT(*) as total')->groupBy('certificate_type')->pluck('total', 'certificate_type')->all();
     }
 
