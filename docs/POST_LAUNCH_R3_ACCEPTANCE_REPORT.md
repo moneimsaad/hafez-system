@@ -66,3 +66,19 @@
 - [Laravel GHSA-584h-q53v-xhgf — fixed at Laravel 12.76.0](https://github.com/laravel/framework/security/advisories/GHSA-584h-q53v-xhgf)
 - [Laravel GHSA-95r9-r7qm-3h5q — fixed at Laravel 12.76.0](https://github.com/laravel/framework/security/advisories/GHSA-95r9-r7qm-3h5q)
 - [Composer audit documentation](https://getcomposer.org/doc/03-cli.md#audit)
+
+## تحديث نسخة الرجوع — 10 ديسمبر 2026
+
+أُنشئت نسخة رجوع خاصة قبل أي نشر، خارج `public_html`، في:
+`/home/u252966049/hafez-r3-predeploy-20261210-01/`.
+
+| المكوّن | التحقق |
+|---|---|
+| مجلد النسخة | خارج webroot، صلاحيات 700 |
+| ملفات R2 وentrypoint | `files.tar.gz`، 15,781,785 بايت، 8,253 مدخلًا، `tar -tzf` سليم؛ SHA-256: `372415c7afffb88ecb3beb0661e91ac2f42a8e0d32657d6e6ecbeef63c4c3abf` |
+| قاعدة الإنتاج | `database.sql.gz`، 21,535 بايت؛ gzip سليم، 100,330 بايت بعد الفك، 27 عبارة إنشاء جدول؛ SHA-256: `c65d9405c9de0d818aee0c65b7e941f212c825929ee33c53f046996359dd3a5b` |
+| Manifest | `MANIFEST.txt`؛ SHA-256: `6222b2bf7e9be4a56b8f0c51eec6d70ae1c40a0bbc8598da48404a942c8e91c1` |
+| حماية النسخة | ملفات الأرشيف والـManifest بصلاحية 600. ملف بيانات اعتماد MySQL المؤقت أزيل بعد النسخ. لم تُنسخ كلمات مرور إلى التقرير أو الطرفية. |
+| اختبار الاستعادة | لم يُنفذ؛ لا توجد بيئة DB معزولة على الخادم مخصصة لاختبار استعادة نسخة الإنتاج. سلامة الأرشيف المثبتة لا تعادل نجاح الاستعادة. |
+
+هذا يحل فجوة **وجود نسخة ملفات ونسخة SQL قابلة لفحص السلامة** التي كانت مذكورة أعلاه، لكنه لا يثبت استعادة عملية ولا يغلق شرط التحقق من آلية الاستعادة. لا يزال النشر محظورًا بصورة مستقلة لأن `composer audit --no-dev` ما زال يفشل بـ33 advisory على `laravel/framework`، ولأن بوابة أداة الحزمة لا تسمح بإنشاء R3 عند هذه النتيجة. لم يُرفع أي ملف أو تُغيّر قاعدة الإنتاج.
