@@ -105,3 +105,17 @@
 توثيق Laravel الرسمي يطلب PHP 8.3+، وترقية Tinker/Pest بالتوافق مع 13.x؛ PHP CLI على Hostinger سبق التحقق منه بالإصدار 8.3.37. لا يزال يلزم تأكيد إصدار PHP الخاص بموقع الويب وامتداداته من إعداد hPanel/بيئة الموقع الفعلية قبل النشر. [Laravel 13 deployment requirements](https://laravel.com/php/docs/13.x/deployment) و[Laravel 13 upgrade guide](https://laravel.com/php/docs/upgrade).
 
 بعد اعتماد هذا التحديث المحلي تُعاد محاولة أداة تجهيز الحزمة نفسها. حتى عند نجاحها، يظل النشر محجوبًا إلى أن يجتاز أرشيف قاعدة البيانات اختبار استعادة فعليًا إلى بيئة معزولة وتُراجع النسخ الدورية في hPanel. لا نشر أو رفع أو تعديل إنتاجي في هذه الجولة.
+
+## الحالة النهائية لمرشح R3 المحلي — 10 ديسمبر 2026
+
+نجحت ترقية Laravel 13 محليًا، وأُنشئ مرشح نظيف من commit المصدر e6acfa368e66680c6627cc6517b64e69ddb5e9c1:
+
+- المسار: output/release-candidate/hafez-hostinger-post-launch-r3.
+- SOURCE-REVISION.txt يثبت commit أعلاه وأن شجرة المصدر كانت نظيفة وقت البناء.
+- SHA256SUMS.txt: 7,061 إدخالًا، وكل البصمات تحققت؛ بصمة ملف الـManifest نفسه 35cae1a2008ac9f208029bdfb45db2c3d9a9f572f7bcbbcdcc7cf91146ffe6da.
+- Composer manifests في المرشح مطابقة للمصدر؛ الحزمة تحتوي 43 migration وملفات public/brand وpublic/fonts وpublic/build واعتماديات الإنتاج. فحص الاستبعاد النسبي أكد صفر ملفات حساسة أو قواعد بيانات محلية أو اختبارات أو ملفات شهادات PDF تاريخية. بقي storage/app/private/.gitignore كملف هيكلي فقط.
+- تشغيل المرشح: php artisan --version أعاد Laravel 13.46.0؛ php artisan route:list --path=knowledge أظهر مساري مركز المعرفة؛ php artisan about --only=environment أكد Production وDebug Mode OFF. لم تُستخدم قاعدة الإنتاج.
+
+بعد الترقية: php artisan test --compact = 334 ناجحًا / 2,213 assertion / صفر فشل أو تخطٍ؛ npm run build ناجح؛ Composer audit الكامل و--no-dev بلا تنبيهات، وvalidate/platform ناجحان؛ npm audit الكامل و--omit=dev بلا ثغرات؛ Pint للملف المعدل وgit diff --check ناجحان. الاختبار استخدم Mailpit محليًا على loopback فقط، ثم أُوقف.
+
+**قرار النشر:** المرشح جاهز للفحص المحلي لكنه غير معتمد للنشر. نسخة الرجوع على الخادم سليمة بصماتيًا، لكن لم يحدث استرجاع فعلي إلى قاعدة معزولة؛ كما لم يُثبت إصدار PHP الخاص بويب الموقع وامتداداته من إعداد الموقع الفعلي، ولم تُراجع النسخ الدورية في hPanel. لا رفع ولا تعديل للإنتاج. يلزم توفير قاعدة/بيئة استعادة معزولة واختبار استرجاع موثق، ثم تأكيد PHP web runtime والامتدادات والنسخ الدورية قبل أي قرار نشر.

@@ -381,3 +381,9 @@
 التحقق الفعلي بعد التحديث في المصدر: 334 اختبارًا و2,213 assertion، بلا فشل أو تخطٍ؛ Mailpit محلي داخل Docker على 127.0.0.1 فقط. نجح npm run build، npm audit الكامل والإنتاجي، composer validate/platform، Pint للملف المعدل وgit diff --check. التغيير الاختباري الوحيد هو تحديث صنف CSRF الذي تستبعده اختبارات IndexNow بعد انتقال إطار Laravel.
 
 نسخة الرجوع الإنتاجية الآن موجودة خارج webroot وتحتوي أرشيف ملفات R2 وdump قاعدة الـ27 جدولًا؛ ضغطها وبصماتها سليمين ومجلدها 700 والملفات 600. لم يُختبر الاسترجاع. أثر ذلك أن المانع لم يعد Composer Audit؛ المتبقي هو بناء R3 وفحصه، إثبات PHP web runtime/الامتدادات في hPanel، واختبار restore معزول للـDB قبل أي نشر.
+
+## حالة R3 المحلية بعد إقفال Composer — 10 ديسمبر 2026
+
+المصدر على codex/hafez-clean-hostinger-release-20261209 نظيف عند commit e6acfa368e66680c6627cc6517b64e69ddb5e9c1. المرشح المحلي الحالي output/release-candidate/hafez-hostinger-post-launch-r3، وManifest SHA-256 35cae1a2008ac9f208029bdfb45db2c3d9a9f572f7bcbbcdcc7cf91146ffe6da، مع 7,061 إدخالًا متحققًا. Laravel 13.46.0؛ 43 migration وأصول التشغيل المطلوبة موجودة؛ فحص الاستبعاد لم يجد بيانات حساسة أو DB محلية أو شهادات PDF تاريخية.
+
+الحالة: فحوص المصدر والمرشح ناجحة محليًا (334 اختبارًا، 2,213 assertion؛ build/audits/validate/platform/Pint/diff-check ناجحة). لا نشر. إغلاق الإنتاج ما زال مشروطًا باختبار استعادة DB فعلي في بيئة معزولة، وتأكيد PHP web runtime وامتداداته ومراجعة النسخ الدورية من hPanel. راجع POST_LAUNCH_R3_ACCEPTANCE_REPORT.md لبيانات البصمة والتفصيل.
