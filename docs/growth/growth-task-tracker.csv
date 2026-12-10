@@ -1,0 +1,17 @@
+id,task,priority,dependency,deliverable,success_criteria,status,owner_action_required
+GR-001,إصلاح تحويل www إلى النطاق الأساسي,P0,تغيير Hostinger معتمد,تحويل wildcard 301,HTTPS www يحفظ path/query ولا loop,BLOCKED,إجراء Hostinger
+GR-002,تأكيد نقطة النسخ والاستعادة الدورية,P0,hPanel access,نتيجة فحص موثقة,تاريخ وتغطية وRestore Point مجربة,NEEDS VERIFICATION,لقطة/جلسة hPanel
+GR-003,استخراج baseline من GSC,P0,حساب Hafez المخصص,CSV مؤرخ,queries/pages/indexing metrics متاحة فعليًا,NEEDS OWNER SESSION,فتح جلسة الحساب
+GR-004,استخراج baseline من Bing,P1,حساب Bing المخصص,CSV مؤرخ,حالة sitemap والفهرسة والأداء المتاح,NEEDS OWNER SESSION,فتح جلسة الحساب
+GR-005,استخراج GA4 baseline,P1,GA4 access + data,جدول قياس,لا بيانات اصطناعية ومراعاة consent,NEEDS OWNER SESSION,فتح جلسة GA4
+GR-006,إثبات sign_up الحي,P1,تسجيل حقيقي بموافقة,Realtime event,بعد OTP وعدم التكرار,WAITING REAL EVENT,مالك ينجز تسجيلًا حقيقيًا إن أراد
+GR-007,مراجعة أداء الجوال بLighthouse,P1,بيئة خارجية موثوقة,قياس LCP CLS INP/جهاز,قياس بتاريخ وظروف ثابتة,NOT MEASURED,اختيار نافذة قياس
+GR-008,مقابلات منظمي مسابقات,P1,موافقة المالك,5 ملاحظات مجهولة,مشكلات متكررة موثقة دون PII,NOT STARTED,اعتماد outreach
+GR-009,تدقيق روابط المقالات وفق Queries,P2,بيانات GSC,خريطة تعديل,صلة مفيدة ولا تنافس داخلي,WAITING DATA,جلسة GSC
+GR-010,اعتماد مسودات محتوى جديدة,P2,مراجع مختص ومالك,Briefs/مسودات,تدقيق المصادر وعدم نشر دون إذن,DRAFT READY,اعتماد الكاتب والمراجعين
+GR-011,قرار تفعيل IndexNow,P2,مفتاح إنتاج وموافقة منفصلة,إجراء آمن,إثبات المفتاح وعدم إرسال URLs خاصة,NOT AUTHORIZED,قرار المالك
+GR-012,اعتماد تكلفة تسويق/PPC,P3,عرض أسعار ومؤشرات تجربة,قرار ميزانية,قيمة موثقة وموافقة صريحة,NOT AUTHORIZED,اعتماد ميزانية
+HAF-UX-001,رسائل تحقق عربية في إنشاء الحساب,High,خارج هذا النطاق,تحسين نموذج,كما في سجل المؤجل,DEFERRED — NOT STARTED,لا يبدأ ضمن هذا الهدف
+HAF-UX-002,تبسيط شروط اسم المستخدم,High,خارج هذا النطاق,تحديث قواعد وتحقق,كما في سجل المؤجل,DEFERRED — NOT STARTED,لا يبدأ ضمن هذا الهدف
+HAF-UX-003,تحقق لحظي من اسم المستخدم,High,خارج هذا النطاق,حالة توفر فورية,كما في سجل المؤجل,DEFERRED — NOT STARTED,لا يبدأ ضمن هذا الهدف
+HAF-FUNC-001,أولوية الفتح اليدوي للتسجيل,High,تغييرات مالك محلية موجودة,سلوك التسجيل,لا نلمس تغييرات المالك الحالية,DEFERRED — NOT STARTED,خارج هذا الهدف
