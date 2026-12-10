@@ -2,7 +2,7 @@
 
 use App\Models\Article;
 use App\Models\User;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
@@ -60,7 +60,7 @@ test('publishing an article submits only its canonical public URL and does not i
     configureIndexNowTest($this);
     Http::preventStrayRequests();
     Http::fake(['https://api.indexnow.org/indexnow' => Http::response([], 200)]);
-    $this->withoutMiddleware(ValidateCsrfToken::class);
+    $this->withoutMiddleware(PreventRequestForgery::class);
     $admin = User::factory()->create(['role' => 'Platform Admin', 'status' => 'active']);
 
     $this->actingAs($admin)->post(route('platform-admin.articles.store'), [
@@ -85,7 +85,7 @@ test('published article slug changes notify both old and new URLs and unpublishi
     configureIndexNowTest($this);
     Http::preventStrayRequests();
     Http::fake(['https://api.indexnow.org/indexnow' => Http::response([], 202)]);
-    $this->withoutMiddleware(ValidateCsrfToken::class);
+    $this->withoutMiddleware(PreventRequestForgery::class);
     $admin = User::factory()->create(['role' => 'Platform Admin', 'status' => 'active']);
     $article = Article::query()->create([
         ...indexNowArticlePayload('indexnow-old-guide'),
@@ -121,7 +121,7 @@ test('unchanged published articles are not resubmitted and IndexNow failure does
     configureIndexNowTest($this);
     Http::preventStrayRequests();
     Http::fake(['https://api.indexnow.org/indexnow' => Http::response([], 202)]);
-    $this->withoutMiddleware(ValidateCsrfToken::class);
+    $this->withoutMiddleware(PreventRequestForgery::class);
     $admin = User::factory()->create(['role' => 'Platform Admin', 'status' => 'active']);
     $data = indexNowArticlePayload('indexnow-stable-guide');
     $article = Article::query()->create([
@@ -154,7 +154,7 @@ test('draft changes and missing or invalid keys make no IndexNow requests', func
     configureIndexNowTest($this);
     Http::preventStrayRequests();
     Http::fake();
-    $this->withoutMiddleware(ValidateCsrfToken::class);
+    $this->withoutMiddleware(PreventRequestForgery::class);
     $admin = User::factory()->create(['role' => 'Platform Admin', 'status' => 'active']);
 
     $this->actingAs($admin)->post(route('platform-admin.articles.store'), indexNowArticlePayload('indexnow-valid-key-draft', 'draft'))
