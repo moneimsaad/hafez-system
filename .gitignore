@@ -14,6 +14,7 @@ docs/*
 !docs/HOSTINGER_DEPLOYMENT_GUIDE.md
 !docs/PRODUCTION_BOOTSTRAP_AND_CONTENT_IMPORT.md
 !docs/HAFEZ_MASTER_PROGRESS.md
+!docs/OWNER_ACTION_CHECKLIST.md
 !docs/growth/
 docs/growth/*
 !docs/growth/MARKET_RESEARCH.md
