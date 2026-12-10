@@ -20,6 +20,7 @@ use App\Http\Controllers\UserController;
 use App\Models\Article;
 use App\Models\Competition;
 use App\Services\CompetitionStatusService;
+use App\Services\IndexNowSubmissionService;
 use App\Services\SeoMetadata;
 use Illuminate\Support\Facades\Route;
 
@@ -78,6 +79,12 @@ Route::get('/robots.txt', function () {
 
     return response($body)->header('Content-Type', 'text/plain; charset=UTF-8');
 })->name('robots');
+
+Route::get('/indexnow/{key}.txt', function (string $key, IndexNowSubmissionService $indexNow) {
+    abort_unless($indexNow->canServeKey($key), 404);
+
+    return response($key, 200)->header('Content-Type', 'text/plain; charset=UTF-8');
+})->where('key', '[A-Za-z0-9-]{8,128}')->name('indexnow.key');
 
 Route::get('/features/{feature}', [FeaturePageController::class, 'show'])->name('features.show');
 Route::get('/knowledge', [KnowledgeController::class, 'index'])->name('knowledge.index');

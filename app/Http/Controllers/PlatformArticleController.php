@@ -7,6 +7,7 @@ use App\Models\ArticleSlugRedirect;
 use App\Models\User;
 use App\Services\ArticleAuthorPresenter;
 use App\Services\ArticleMarkdownRenderer;
+use App\Services\IndexNowSubmissionService;
 use App\Services\SeoMetadata;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,7 +47,7 @@ class PlatformArticleController extends Controller
         return view('platform-admin.articles.form', $this->formData(new Article(['status' => 'draft', 'category' => 'competition-organization'])));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, IndexNowSubmissionService $indexNow): RedirectResponse
     {
         $data = $this->validated($request);
         $this->ensurePublishable($data, $request->hasFile('cover_image'));
@@ -56,6 +57,10 @@ class PlatformArticleController extends Controller
 
         $article = Article::query()->create($data);
 
+        if ($indexNow->isPublic($article)) {
+            $indexNow->submitArticleUrls([$indexNow->articleUrl($article)]);
+        }
+
         return redirect()->route('platform-admin.articles.edit', $article)->with('status', 'تم حفظ المقال كمسودة/منشور بنجاح.');
     }
 
@@ -64,7 +69,7 @@ class PlatformArticleController extends Controller
         return view('platform-admin.articles.form', $this->formData($article));
     }
 
-    public function update(Request $request, Article $article): RedirectResponse
+    public function update(Request $request, Article $article, IndexNowSubmissionService $indexNow): RedirectResponse
     {
         $data = $this->validated($request, $article);
         $hasNewCoverImage = $request->hasFile('cover_image');
@@ -72,6 +77,8 @@ class PlatformArticleController extends Controller
             $data['cover_image_alt'] = $article->cover_image_alt;
         }
         $this->ensurePublishable($data, $hasNewCoverImage, $article->cover_image_path);
+        $wasPublic = $indexNow->isPublic($article);
+        $oldUrl = $wasPublic ? $indexNow->articleUrl($article) : null;
         $oldSlug = $article->slug;
         $oldImage = $article->cover_image_path;
         $data['cover_image_path'] = $request->file('cover_image')?->storePublicly('knowledge-covers', 'public') ?? $oldImage;
@@ -90,6 +97,14 @@ class PlatformArticleController extends Controller
         if ($request->hasFile('cover_image') && $oldImage) {
             Storage::disk('public')->delete($oldImage);
         }
+
+        $isPublic = $indexNow->isPublic($article);
+        $newUrl = $isPublic ? $indexNow->articleUrl($article) : null;
+        $urlsToSubmit = array_values(array_filter([
+            $oldUrl !== $newUrl ? $oldUrl : null,
+            $newUrl,
+        ]));
+        $indexNow->submitArticleUrls($urlsToSubmit);
 
         return redirect()->route('platform-admin.articles.edit', $article)->with('status', 'تم تحديث المقال.');
     }
