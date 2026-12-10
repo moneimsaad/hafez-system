@@ -23,8 +23,14 @@ $integrations = app(\App\Services\IntegrationSettingsService::class)->allPublic(
 <body class="home-page">
     <header class="home-header">
         <div class="container home-header__inner">
-            <x-home-brand />
-            <nav class="home-header__nav" aria-label="التنقل الرئيسي">
+            <div class="home-header__brand-row">
+                <x-home-brand />
+                <button class="home-header__menu-toggle d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#homeHeaderNav" aria-controls="homeHeaderNav" aria-expanded="false" aria-label="فتح قائمة التنقل">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+                    <span>القائمة</span>
+                </button>
+            </div>
+            <nav class="home-header__nav collapse d-lg-flex" id="homeHeaderNav" aria-label="التنقل الرئيسي">
                 <a href="#competitions">تصفح المسابقات</a>
                 <a href="{{ route('features.show', 'competition-management') }}">إدارة المسابقات</a>
                 <a href="{{ route('knowledge.index') }}">مركز المعرفة</a>

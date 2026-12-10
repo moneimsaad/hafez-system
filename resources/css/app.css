@@ -169,6 +169,42 @@ body {
     font-weight: 700;
 }
 
+.home-header__brand-row {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+}
+
+.home-header__menu-toggle {
+    display: inline-flex;
+    min-height: 44px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    padding: .45rem .7rem;
+    border: 1px solid var(--hafez-line);
+    border-radius: .6rem;
+    background: #fff;
+    color: var(--hafez-ink);
+    font: inherit;
+    font-size: .86rem;
+    font-weight: 800;
+}
+
+.home-header__menu-toggle:hover {
+    border-color: var(--hafez-emerald);
+    color: var(--hafez-emerald-dark);
+}
+
+.home-header__menu-toggle:focus-visible,
+.home-header__nav a:focus-visible {
+    outline: 3px solid rgba(22, 126, 112, .35);
+    outline-offset: 2px;
+}
+
 .home-header__nav {
     display: flex;
     align-items: center;
@@ -1175,8 +1211,35 @@ body {
 }
 
 @media (max-width: 991.98px) {
+    .home-header__inner {
+        flex-wrap: wrap;
+        gap: .65rem 1rem;
+        padding-block: .65rem;
+    }
+
+    .home-header__brand-row,
+    .home-header__nav,
+    .home-header__actions {
+        width: 100%;
+    }
+
     .home-header__nav {
-        display: none;
+        flex-direction: column;
+        align-items: stretch;
+        gap: .2rem;
+        padding-block: .25rem;
+    }
+
+    .home-header__nav a {
+        padding: .55rem .75rem;
+        border: 1px solid var(--hafez-line);
+        border-radius: .55rem;
+        line-height: 1.5;
+    }
+
+    .home-header__actions {
+        justify-content: center;
+        flex-wrap: wrap;
     }
 
     .home-section {
@@ -1810,16 +1873,20 @@ body {
     }
 
     .home-header__inner {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        justify-items: center;
-        gap: .4rem;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: .5rem;
         padding-block: .55rem;
     }
 
+    .home-header__brand-row {
+        min-height: 44px;
+    }
+
     .home-brand {
-        width: 100%;
-        justify-content: center;
+        width: auto;
+        justify-content: flex-start;
     }
 
     .home-brand__mark {

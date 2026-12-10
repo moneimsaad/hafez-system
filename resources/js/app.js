@@ -133,6 +133,20 @@ window.addEventListener('beforeprint', prepareCertificatePrintLayout);
 window.addEventListener('afterprint', restoreCertificateScreenLayout);
 
 document.addEventListener('DOMContentLoaded', () => {
+    const homeHeaderNav = document.querySelector('#homeHeaderNav');
+    if (homeHeaderNav) {
+        const homeHeaderToggle = document.querySelector('[aria-controls="homeHeaderNav"]');
+        homeHeaderNav.addEventListener('show.bs.collapse', () => homeHeaderToggle?.setAttribute('aria-label', 'إغلاق قائمة التنقل'));
+        homeHeaderNav.addEventListener('hide.bs.collapse', () => homeHeaderToggle?.setAttribute('aria-label', 'فتح قائمة التنقل'));
+        homeHeaderNav.querySelectorAll('a').forEach((link) => {
+            link.addEventListener('click', () => {
+                if (window.matchMedia('(max-width: 991.98px)').matches && homeHeaderNav.classList.contains('show')) {
+                    bootstrap.Collapse.getOrCreateInstance(homeHeaderNav).hide();
+                }
+            });
+        });
+    }
+
     document.querySelectorAll('[data-validation-summary]').forEach((summary) => {
         const scope = summary.closest('form') || document;
         const inlineMessages = new Set([...scope.querySelectorAll('.invalid-feedback, [data-field-error]')]

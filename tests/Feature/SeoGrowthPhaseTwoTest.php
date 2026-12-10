@@ -53,6 +53,20 @@ test('public SEO pages use the configured canonical domain and expose structured
         ->assertDontSee('127.0.0.1', false);
 });
 
+test('landing page exposes the primary navigation through an accessible mobile collapse control', function () {
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('data-bs-target="#homeHeaderNav"', false)
+        ->assertSee('aria-controls="homeHeaderNav"', false)
+        ->assertSee('aria-expanded="false"', false)
+        ->assertSee('id="homeHeaderNav"', false)
+        ->assertSee('تصفح المسابقات', false)
+        ->assertSee('إدارة المسابقات', false)
+        ->assertSee('مركز المعرفة', false)
+        ->assertSee('متابعة التسجيل', false)
+        ->assertSee('التحقق من شهادة', false);
+});
+
 test('development pages and crawler feeds remain non-indexable', function () {
     Config::set([
         'seo.base_url' => 'https://hafez-seo-qa.dev',
