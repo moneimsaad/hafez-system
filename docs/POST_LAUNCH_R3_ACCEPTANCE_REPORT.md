@@ -1,0 +1,68 @@
+# Hafez System — R3 Post-Launch Acceptance Report
+
+تاريخ التحقق: 10 ديسمبر 2026 (Africa/Cairo)
+
+## النتيجة التنفيذية
+
+تم تجهيز المصدر المحلي لمراجعة R3 على الفرع `codex/hafez-clean-hostinger-release-20261209`، وتم تحديث اعتمادات الإنتاج المحددة في commit `601a86fb5174e45c5b3257a23a8c94b1b12c04e5`. نجحت اختبارات Laravel والبناء وفحوص npm والمنصة. لم يُنشأ مرشح R3 ولم يُنشر؛ أداة التجهيز توقف صراحة عند `composer audit --no-dev`، كما لم تتوفر نسخة احتياطية كاملة موثوقة تشمل قاعدة الإنتاج. لذلك لا يصح اعتبار R3 جاهزًا للنشر.
+
+لا تغيير في قاعدة الإنتاج أو ملفاتها أو إعداداتها في هذه الجولة. لم تُطبق migrations، ولم تُرسل أحداث أو رسائل اختبار خارجية، ولم يُفعّل IndexNow.
+
+## مصفوفة القبول
+
+| البند | الحالة | الدليل والنتيجة |
+|---|---|---|
+| مصدر R3 | COMPLETED محليًا | الفرع المذكور، commit `601a86fb5174e45c5b3257a23a8c94b1b12c04e5`، والشجرة نظيفة بعد توثيق هذا التقرير. التغييرات المحلية تشمل إصلاح حفظ إعدادات GA4، اختبارات sign_up، هيدر الهاتف، IndexNow الاختياري، وترقيات الاعتماديات المحددة. |
+| ترحيلات قاعدة البيانات | VERIFIED | لا توجد migrations جديدة ضمن اختلاف المصدر المحلي عن مصدر R2 المنشور؛ لا يلزم تنفيذ ترحيل لهذا الإصدار. |
+| Composer production updates | COMPLETED محليًا | `guzzlehttp/guzzle` 7.15.5→7.17.5، `guzzlehttp/promises` 2.5.3→2.6.2، `guzzlehttp/psr7` 2.13.1→2.13.7، `laravel/framework` 12.75.0→12.76.0، `nesbot/carbon` 3.13.2→3.15.2، وإضافة `symfony/polyfill-time` v1.42.0. لا تغيير في قيود `composer.json`. |
+| اختبارات Laravel | COMPLETED | `php artisan test --compact`: 334 ناجحًا، 2,213 assertion، صفر إخفاق أو تخطٍ. شُغّل Mailpit محليًا على loopback فقط؛ التقط رسالة اختبار واحدة إلى عنوان `.test` ولم يرسل بريدًا خارجيًا. |
+| بناء الواجهة | COMPLETED | `npm run build` ناجح. بقيت تحذيرات Vite المعروفة عن مسارات أصول الشهادة وخطوط Cairo التي تُحل في وقت التشغيل من `public`. |
+| Composer validate/platform | COMPLETED | `composer validate --strict` و`composer check-platform-reqs` ناجحان محليًا مع PHP 8.4.12. سبق رصد PHP CLI 8.3.37 على Hostinger؛ قيود الحزم تتطلب PHP ^8.2، لكن لم تُثبت الحزمة الجديدة على المضيف. |
+| Composer Audit | BLOCKED | كل من `composer audit` و`composer audit --no-dev` ينتهيان بالرمز 1 ويعرضان 33 تنبيهًا لحزمة Laravel. مراجعة بيانات GHSA الرسمية تبين أن الغالبية لها إصلاحات ضمن 12.75/12.76، لكن GHSA-4829-mfp9-g3rr يذكر إصلاحًا يبدأ عند 13.46 فقط. بحث المصدر المحلي لم يجد استعمالات `whereRelation()` أو `wherePivot()` أو `whereNot()` المرتبطة بهذا التنبيه، إلا أن فشل audit لم يُخفَ ولم يُتجاوز. أداة إنشاء الحزمة تشترط نجاح Composer production audit، ولذلك أوقفت إنشاء R3. |
+| npm Audit | COMPLETED | `npm audit` و`npm audit --omit=dev`: صفر ثغرات. |
+| Pint | PARTIAL | `vendor/bin/pint --test` على كامل الشجرة فشل لأن Pint اجتاز ملفات PHP قديمة ومخرجات كثيرة داخل `output/`، بما فيها ملفات غير معدلة. فحص الملفين المرتبطين بتغيير IndexNow (`PlatformArticleController.php` و`IndexNowArticleSubmissionTest.php`) نجح. لا توجد ملفات PHP معدلة في commit الاعتماديات الحالي. |
+| git diff check | COMPLETED | `git diff --check` ناجح. |
+| هيدر الصفحة الرئيسية على الهاتف | VERIFIED محليًا | Playwright على `/` بالمقاسات 360×800 و375×844 و390×844 و430×844 و768×900 و1024×900 و1440×1000؛ `scrollWidth` يساوي عرض viewport في كل حالة. زر القائمة يفتح ويعرض الروابط، والشعار وزرا الدخول/التسجيل ظاهرون. `/knowledge` و`/features/competition-management` لا يسببان overflow عند 390 و1440. لا تعديل تصميم في هذه الجولة. |
+| أدلة الهيدر | COMPLETED محليًا | `output/playwright/hafez-r3-header-review-20261210/`: `home-mobile-360x800.png`, `home-mobile-390x844.png`, `home-mobile-menu-open-390x844.png`, `home-desktop-1440x1000.png`, و`knowledge-mobile-390x844.png`. |
+| اختلاف المصدر عن R2 الإنتاجي | VERIFIED، غير منشور | خادم Hostinger ما زال يشير إلى `hafez-release-stage-20261210-r2/payload` ومصدره `708a2af40b91baf878deab4ac346782897267c45`. تغييرات GA4 والهيدر وIndexNow والاعتماديات المحلية ليست منشورة بهذا التحقق. |
+| نسخة رجوع إنتاجية | BLOCKED | تعذر الوصول إلى hPanel عبر الجلسة/الأدوات المتاحة. عبر SSH قراءة فقط، ظهرت مجلدات نسخ سابقة؛ فحص metadata السابق لم يجد نسخة قاعدة بيانات كاملة موثوقة. لم تُنشأ نسخة جديدة ولم تُقرأ أسرار `.env` أو تُخرج بيانات. لا يمكن اعتماد نشر دون نسخة ملفات وإعدادات وقاعدة بيانات قابلة للتحقق. |
+| إنشاء حزمة R3 | BLOCKED | لم يُنتج `output/release-candidate/hafez-hostinger-post-launch-r3/` لأن أداة `deployment/shared-hosting/prepare-package.ps1` ترفض متابعة الحزمة عند فشل `composer audit --no-dev`. لم تُستخدم آلية تتجاوز هذا الفحص. بقيت R1 وR2 كما هما. |
+| نشر الإنتاج | BLOCKED | بوابة Composer Audit غير محسومة، لا توجد حزمة R3 سليمة اجتازت script، ونسخة الرجوع الكاملة غير مثبتة. لم يجرِ اتصال كتابة أو رفع أو استبدال ملفات على الإنتاج. |
+
+## التحقق الحي للروابط — قراءة فقط
+
+في 10 ديسمبر 2026:
+
+| الطلب | النتيجة النهائية | التحويلات |
+|---|---|---:|
+| `https://hafez-system.com/` | 200 | 0 |
+| `http://hafez-system.com/knowledge?source=r3-check&page=2` | 200 على HTTPS للنطاق الأساسي | 1 |
+| `http://www.hafez-system.com/knowledge?source=r3-check&page=2` | 200 على HTTPS لنطاق www | 1 |
+| `https://www.hafez-system.com/knowledge?source=r3-check&page=2` | 200 على www دون تحويل إلى الأصل | 0 |
+| `/sitemap.xml` و`/robots.txt` على الأصل | 200 | 0 |
+
+لا توجد حلقة تحويل، وتحويل HTTP إلى HTTPS يحافظ على المسار والاستعلام. لكن توحيد www إلى النطاق الأساسي ما زال غير مكتمل؛ لا تغييرات DNS/SSL/Hostinger ضمن هذه الجولة.
+
+## الخدمات الخارجية وملاحظات التشغيل
+
+- **Google Search Console وBing:** آخر دليل محفوظ يثبت قبول Sitemap واكتشاف 18 URL في كل خدمة، لكن تقارير الأداء كانت لا تزال قيد المعالجة. لم تُرسل خريطة أو طلبات فهرسة مجددًا.
+- **GA4:** آخر تحقق حي محفوظ يثبت `page_view` بعد الموافقة. لا يوجد `sign_up` إنتاجي موثق، ولم تُرسل أحداث اصطناعية. لم تتغير إعدادات GA4.
+- **IndexNow:** التنفيذ المحلي اختياري، لا يعمل دون مفتاح، ولا يرسل عند تعطيله. أُصلح منع الإرسال الزائد عند تحديث مقال بلا تغيير. لم يوضع مفتاح إنتاج ولم يُرسل طلب خارجي.
+- **OTP:** المالك أكد نجاح رحلة التسجيل/رمز التحقق بنفسه؛ لم تُعَد الرحلة.
+- **TLS:** آخر فحص محفوظ يقول إن شهادة TLS تغطي الأصل وwww. فحص HTTP الحالي يثبت أن `https://www` يظل على www؛ لا يثبت بذاته تفاصيل SAN ولم نغير الشهادة.
+- **النسخ الدورية:** ما زالت تحتاج مراجعة hPanel من المالك/جلسة صالحة.
+
+## ما يلزم قبل إعادة محاولة النشر
+
+1. حسم تنبيه Laravel المتبقي مع الإصدار المدعوم وخطة التوافق؛ لا تنتقل إلى Laravel 13 دون اختبارات ترقية مستقلة.
+2. إعادة تشغيل Composer Audit بعد تحديث مصدر advisories/الأداة عندما يكون ذلك متاحًا، أو توثيق تقييم أمني معتمد ومحدّد للفرع 12.x؛ لا تستخدم ignore أو suppression.
+3. استعادة الوصول إلى hPanel والتحقق من النسخ الدورية، ثم إعداد نسخة رجوع خاصة متسقة تشمل الملفات والإعدادات وقاعدة البيانات والتحقق من سلامتها.
+4. بعد نجاح الشروط، أعد إنشاء حزمة R3 بواسطة أداة النشر الرسمية، وطابق manifest وSHA-256 واختبرها معزولة قبل أي نشر.
+5. نشر تغييرات R3 يحتاج مراجعة البصمة/الملفات المتأثرة وفحوص HTTPS بعد النشر. لا تغيّر DNS/SSL/www أو البريد أو الفهرسة في الخطوة ذاتها.
+
+## مراجع تقييم الاعتماديات
+
+- [Laravel GHSA-4829-mfp9-g3rr — Operator injection](https://github.com/laravel/framework/security/advisories/GHSA-4829-mfp9-g3rr)
+- [Laravel GHSA-584h-q53v-xhgf — fixed at Laravel 12.76.0](https://github.com/laravel/framework/security/advisories/GHSA-584h-q53v-xhgf)
+- [Laravel GHSA-95r9-r7qm-3h5q — fixed at Laravel 12.76.0](https://github.com/laravel/framework/security/advisories/GHSA-95r9-r7qm-3h5q)
+- [Composer audit documentation](https://getcomposer.org/doc/03-cli.md#audit)

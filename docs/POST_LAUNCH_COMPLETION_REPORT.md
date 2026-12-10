@@ -68,7 +68,9 @@
 - `6c5c1c6 fix: restore mobile homepage navigation`
 - `882a4db1c02f23439ad33e1a34b6eedfa968ad51` — `feat: add optional IndexNow article notifications`.
 
-كل ما سبق محلي على الفرع `codex/hafez-clean-hostinger-release-20261209`؛ لم يُدفع إلى مستودع بعيد أو يُنشر.\n\nمرجع بروتوكول IndexNow الرسمي: https://www.bing.com/indexnow/getstarted
+كل ما سبق محلي على الفرع `codex/hafez-clean-hostinger-release-20261209`؛ لم يُدفع إلى مستودع بعيد أو يُنشر.
+
+مرجع بروتوكول IndexNow الرسمي: https://www.bing.com/indexnow/getstarted
 
 ## الخطوات التالية
 
@@ -84,3 +86,13 @@
 
 
 
+
+
+### مراجعة R3 — 10 ديسمبر 2026
+
+- قُفلت ترقيات الاعتماديات المستهدفة في commit `601a86fb5174e45c5b3257a23a8c94b1b12c04e5`: Guzzle 7.17.5، Laravel 12.76.0، Carbon 3.15.2، وتوابعها الضرورية فقط. اختبارات Laravel: 334 ناجحًا و2,213 assertion.
+- `npm run build`, `npm audit`, `npm audit --omit=dev`, `composer validate --strict`, و`composer check-platform-reqs` نجحت. Composer Audit الكامل و`--no-dev` ما زالا يعرضان 33 تحذيرًا لحزمة Laravel؛ لم تُخفَ النتيجة. أداة تجهيز المرشح تتوقف عند تدقيق الإنتاج، لذا لم تُنشأ R3 ولم يُنشر أي تغيير.
+- هيدر الهاتف متحقق محليًا بPlaywright عند 360 و375 و390 و430 و768 و1024 و1440 px، مع قائمة الهاتف المفتوحة دون تجاوز عرض المستند. الأدلة في `output/playwright/hafez-r3-header-review-20261210/`.
+- فحص Hostinger عبر SSH كان قراءة فقط. مصدر الموقع المنشور ما زال R2 (`708a2af40b91baf878deab4ac346782897267c45`). hPanel غير متاح ولم تُثبت نسخة رجوع تشمل قاعدة الإنتاج؛ لا نشر قبل حسم تدقيق Composer وإثبات النسخ.
+- اختبارات Mailpit كانت محلية على loopback، والتقطت رسالة اختبار واحدة إلى نطاق `.test`. لم تُرسل رسائل حقيقية ولم تُعَد رحلة OTP التي أكد المالك نجاحها.
+- روابط HTTP الحالية تبين بقاء www على النطاق الفرعي دون redirect للأصل، بينما صفحات الأصل وrobots وsitemap تعمل. لم تتغير DNS أو SSL أو التوجيه.
