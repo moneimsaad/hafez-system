@@ -539,3 +539,6 @@
 أُنشئ مرشح محلي من المصدر النظيف commit e6acfa368e66680c6627cc6517b64e69ddb5e9c1 في output/release-candidate/hafez-hostinger-post-launch-r3. ملف SHA256SUMS.txt يحوي 7,061 إدخالًا متحققًا، وبصمته 35cae1a2008ac9f208029bdfb45db2c3d9a9f572f7bcbbcdcc7cf91146ffe6da. الحزمة تضم الأصول المحلية و43 migration واعتماديات Composer الإنتاجية، ولا تتضمن .env حقيقيًا أو قاعدة محلية أو شهادات تاريخية أو اختبارات أو أدوات تطوير. اختبارات التطبيق بعد الترقية: 334/2,213 بلا فشل أو تخطٍ؛ بناء الواجهة وفحوص Composer/npm نظيفة. إقلاع Artisan أكد Laravel 13.46.0 وبيئة production مع Debug OFF.
 
 هذه نتيجة محلية فقط. لم يُختبر استرجاع النسخة الاحتياطية إلى DB معزولة، ولم يُثبت PHP web runtime/امتداداته أو إعداد النسخ الدورية في hPanel؛ لم يجرِ رفع أو تعديل إنتاجي. لا يُعامل المرشح كإصدار منشور أو معتمد قبل إغلاق هذه المتطلبات.
+
+
+التصحيح النهائي لمرشح R3: المرشح الحالي output/release-candidate/hafez-hostinger-post-launch-r3-final-20261210، مبني من شجرة نظيفة commit 45222d81790fc876e8d2dac662851045d0a3159c. بصمة SHA-256 لملف SHA256SUMS.txt هي 00b367b01f5eae3c9583819a82def15bb5b148239408aeade9518cf250bef1b5؛ 7,061 ملف payload. المرشح السابق بقي محفوظًا.

@@ -117,3 +117,6 @@
 أُنشئ المرشح output/release-candidate/hafez-hostinger-post-launch-r3 من commit e6acfa368e66680c6627cc6517b64e69ddb5e9c1، ببصمة Manifest 35cae1a2008ac9f208029bdfb45db2c3d9a9f572f7bcbbcdcc7cf91146ffe6da و7,061 بصمة ملفات سليمة. فحص الحزمة لم يجد أسرارًا أو قواعد بيانات أو شهادات تاريخية أو أدوات تطوير؛ ملفات التشغيل والأصول و43 migration موجودة. أقلعت Artisan في وضع production وDebug OFF، وعرضت مسارات مركز المعرفة.
 
 هذا يحل مانع Composer ويبني R3 محليًا. لا يغير الحكم على استعادة النسخة: لم تُجرّب استعادة قاعدة البيانات إلى بيئة معزولة، ولم تُثبت بيئة PHP الخاصة بالويب أو مراجعة النسخ الدورية في hPanel. **لا نشر ولا رفع**؛ هذه نقاط إغلاق تشغيلية قبل قرار النشر. نتيجة R3 المحلية: 334/2,213 بلا تخطٍ، audits وبناء وvalidate/platform ناجحة.
+
+
+تصحيح مرشح R3 النهائي: أُعيد بناؤه بعد التوثيق من commit نظيف 45222d81790fc876e8d2dac662851045d0a3159c في output/release-candidate/hafez-hostinger-post-launch-r3-final-20261210. بصمة SHA256SUMS.txt: 00b367b01f5eae3c9583819a82def15bb5b148239408aeade9518cf250bef1b5؛ 7,061 ملف payload. هذا هو المرشح الحالي؛ الأول محفوظ كما هو.

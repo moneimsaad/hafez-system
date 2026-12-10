@@ -387,3 +387,6 @@
 المصدر على codex/hafez-clean-hostinger-release-20261209 نظيف عند commit e6acfa368e66680c6627cc6517b64e69ddb5e9c1. المرشح المحلي الحالي output/release-candidate/hafez-hostinger-post-launch-r3، وManifest SHA-256 35cae1a2008ac9f208029bdfb45db2c3d9a9f572f7bcbbcdcc7cf91146ffe6da، مع 7,061 إدخالًا متحققًا. Laravel 13.46.0؛ 43 migration وأصول التشغيل المطلوبة موجودة؛ فحص الاستبعاد لم يجد بيانات حساسة أو DB محلية أو شهادات PDF تاريخية.
 
 الحالة: فحوص المصدر والمرشح ناجحة محليًا (334 اختبارًا، 2,213 assertion؛ build/audits/validate/platform/Pint/diff-check ناجحة). لا نشر. إغلاق الإنتاج ما زال مشروطًا باختبار استعادة DB فعلي في بيئة معزولة، وتأكيد PHP web runtime وامتداداته ومراجعة النسخ الدورية من hPanel. راجع POST_LAUNCH_R3_ACCEPTANCE_REPORT.md لبيانات البصمة والتفصيل.
+
+
+التصحيح: بعد إقفال التقارير أُعيد إنتاج R3 من HEAD نظيفة 45222d81790fc876e8d2dac662851045d0a3159c. المسار الحالي output/release-candidate/hafez-hostinger-post-launch-r3-final-20261210، وبصمة manifest 00b367b01f5eae3c9583819a82def15bb5b148239408aeade9518cf250bef1b5 (7,061 ملفًا). مرشح R3 السابق لم يُستبدل.
