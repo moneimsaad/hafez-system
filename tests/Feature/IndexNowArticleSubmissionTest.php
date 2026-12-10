@@ -117,6 +117,39 @@ test('published article slug changes notify both old and new URLs and unpublishi
     ]);
 });
 
+test('unchanged published articles are not resubmitted and IndexNow failure does not block saving', function () {
+    configureIndexNowTest($this);
+    Http::preventStrayRequests();
+    Http::fake(['https://api.indexnow.org/indexnow' => Http::response([], 202)]);
+    $this->withoutMiddleware(ValidateCsrfToken::class);
+    $admin = User::factory()->create(['role' => 'Platform Admin', 'status' => 'active']);
+    $data = indexNowArticlePayload('indexnow-stable-guide');
+    $article = Article::query()->create([
+        ...$data,
+        'author_id' => $admin->id,
+        'created_by' => $admin->id,
+        'published_at' => now()->subDay(),
+    ]);
+
+    $this->actingAs($admin)->put(route('platform-admin.articles.update', $article), [
+        ...$data,
+        'author_id' => $admin->id,
+    ])->assertRedirect();
+    Http::assertNothingSent();
+
+    Http::fake(['https://api.indexnow.org/indexnow' => Http::response([], 503)]);
+    $this->put(route('platform-admin.articles.update', $article), [
+        ...$data,
+        'body' => $data['body']."\n\nإضافة تحريرية.",
+        'author_id' => $admin->id,
+    ])->assertRedirect();
+
+    Http::assertSent(fn ($request): bool => $request->data()['urlList'] === [
+        'https://hafez-seo-qa.dev/knowledge/indexnow-stable-guide',
+    ]);
+    expect($article->fresh()->body)->toContain('إضافة تحريرية.');
+});
+
 test('draft changes and missing or invalid keys make no IndexNow requests', function () {
     configureIndexNowTest($this);
     Http::preventStrayRequests();

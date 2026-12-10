@@ -79,6 +79,8 @@ class PlatformArticleController extends Controller
         $this->ensurePublishable($data, $hasNewCoverImage, $article->cover_image_path);
         $wasPublic = $indexNow->isPublic($article);
         $oldUrl = $wasPublic ? $indexNow->articleUrl($article) : null;
+        $publicFields = ['title', 'excerpt', 'body', 'cover_image_path', 'cover_image_alt', 'category', 'author_id', 'seo_title', 'meta_description', 'canonical_url'];
+        $oldPublicContent = $article->only($publicFields);
         $oldSlug = $article->slug;
         $oldImage = $article->cover_image_path;
         $data['cover_image_path'] = $request->file('cover_image')?->storePublicly('knowledge-covers', 'public') ?? $oldImage;
@@ -100,9 +102,10 @@ class PlatformArticleController extends Controller
 
         $isPublic = $indexNow->isPublic($article);
         $newUrl = $isPublic ? $indexNow->articleUrl($article) : null;
+        $publicContentChanged = $oldPublicContent !== $article->only($publicFields);
         $urlsToSubmit = array_values(array_filter([
             $oldUrl !== $newUrl ? $oldUrl : null,
-            $newUrl,
+            $newUrl && (! $wasPublic || $oldUrl !== $newUrl || $publicContentChanged) ? $newUrl : null,
         ]));
         $indexNow->submitArticleUrls($urlsToSubmit);
 
