@@ -507,7 +507,7 @@
 
 ### مرشح R3 ومراجعة التشغيل — 10 ديسمبر 2026
 
-- المصدر المحلي على الفرع `codex/hafez-clean-hostinger-release-20261209`؛ commit الاعتماديات `601a86fb5174e45c5b3257a23a8c94b1b12c04e5` وآخر commit للمصدر والتوثيق `cca2bda035af4ab9f45ee08d416c14cdf44ea041`. تغير `composer.lock` فقط في commit الاعتماديات. ترقيات الحزم المحددة نجحت معها مجموعة Laravel الكاملة: 334 اختبارًا و2,213 assertion، وبناء Vite، وnpm audits، وComposer validate/platform.
+- المصدر المحلي على الفرع `codex/hafez-clean-hostinger-release-20261209`؛ commit الاعتماديات `601a86fb5174e45c5b3257a23a8c94b1b12c04e5`. تغير `composer.lock` فقط في commit الاعتماديات. تقارير الحالة مضافة إلى Git على الفرع نفسه. ترقيات الحزم المحددة نجحت معها مجموعة Laravel الكاملة: 334 اختبارًا و2,213 assertion، وبناء Vite، وnpm audits، وComposer validate/platform.
 - كل من `composer audit` و`composer audit --no-dev` يعيد 33 advisory على `laravel/framework`. مراجعة GHSA الرسمية تثبت إصلاحات 12.76 لبعض التحذيرات الحديثة، لكن GHSA-4829-mfp9-g3rr لا يعلن إصلاحًا لفرع 12.x. بحث الكود لا يجد استدعاءات `whereRelation()` أو `wherePivot()` أو `whereNot()`، لكن نتيجة audit لم تُتجاوز. فحص إنشاء الحزمة يتوقف ولا يوجد R3 جديد.
 - فحص SSH للقراءة فقط يؤكد أن `public_html` ما زال يحمّل حزمة R2 من `hafez-release-stage-20261210-r2/payload`، ومصدرها `708a2af40b91baf878deab4ac346782897267c45`، ونسخة PHP CLI على الخادم 8.3.37. لا Migration مطلوبة في تغييرات R3 المحلية.
 - لا توجد نسخة احتياطية موثوقة موثقة تجمع الملفات والإعدادات وقاعدة البيانات. مجلدات النسخ التي ظهرت في الفحص السابق لم تثبت تغطية قاعدة البيانات، وhPanel غير قابل للوصول بالأدوات الحالية. لم تُنشأ نسخة أو تُستعد ولم تُقرأ أسرار الإعداد.
