@@ -41,11 +41,9 @@ class PlatformIntegrationsController extends Controller
             'smtp_from_address' => ['nullable', 'required_if:smtp_enabled,1', 'email', 'max:255'],
             'smtp_from_name' => ['nullable', 'string', 'max:255'],
         ]);
-        $integrations->set([
+        $settings = [
             'google.search_console_verification' => trim($data['google_search_console_token'] ?? ''),
             'bing.token' => trim($data['bing_token'] ?? ''),
-            'analytics.measurement_id' => strtoupper(trim($data['analytics_id'] ?? '')),
-            'analytics.enabled' => $request->boolean('analytics_enabled'),
             'smtp.enabled' => $request->boolean('smtp_enabled'),
             'smtp.host' => trim($data['smtp_host'] ?? ''),
             'smtp.port' => $data['smtp_port'] ?? 587,
@@ -54,11 +52,37 @@ class PlatformIntegrationsController extends Controller
             'smtp.password' => $request->boolean('smtp_remove_password') ? '' : (array_key_exists('smtp_password', $data) && $data['smtp_password'] !== '' ? $data['smtp_password'] : null),
             'smtp.from_address' => $data['smtp_from_address'] ?? '',
             'smtp.from_name' => $data['smtp_from_name'] ?? '',
-        ]);
+        ];
+
+        if ($request->exists('analytics_id') || $request->exists('analytics_enabled')) {
+            $settings['analytics.measurement_id'] = strtoupper(trim($data['analytics_id'] ?? ''));
+            $settings['analytics.enabled'] = $request->boolean('analytics_enabled');
+        }
+
+        $integrations->set($settings);
         $integrations->applyRuntimeMailConfiguration();
         $audit->record($request->user()->id, 'integrations.updated', PlatformSetting::class, 1);
 
         return back()->with('status', 'تم حفظ إعدادات التكاملات. الحفظ لا يعني التحقق الخارجي.');
+    }
+
+    public function updateAnalytics(Request $request, IntegrationSettingsService $integrations, AuditLogService $audit)
+    {
+        Gate::authorize('update', new PlatformSetting);
+
+        $data = $request->validate([
+            'analytics_id' => ['required', 'string', 'regex:/^G-[A-Z0-9]{10}$/'],
+            'analytics_enabled' => ['required', 'boolean'],
+        ]);
+
+        $integrations->set([
+            'analytics.measurement_id' => strtoupper(trim($data['analytics_id'])),
+            'analytics.enabled' => $request->boolean('analytics_enabled'),
+        ]);
+
+        $audit->record($request->user()->id, 'integrations.analytics.updated', PlatformSetting::class, 1);
+
+        return back()->with('status', 'تم حفظ إعدادات Google Analytics فقط.');
     }
 
     public function verify(Request $request, AuditLogService $audit)

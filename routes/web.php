@@ -134,6 +134,7 @@ Route::middleware(['auth', 'active', 'auth.session', 'verified', 'role:Platform 
         Route::put('settings', [PlatformSettingsController::class, 'update'])->name('platform-admin.settings.update');
         Route::get('integrations', [PlatformIntegrationsController::class, 'edit'])->name('platform-admin.integrations.edit');
         Route::put('integrations', [PlatformIntegrationsController::class, 'update'])->name('platform-admin.integrations.update');
+        Route::put('integrations/analytics', [PlatformIntegrationsController::class, 'updateAnalytics'])->name('platform-admin.integrations.analytics.update');
         Route::post('integrations/verify-seo', [PlatformIntegrationsController::class, 'verify'])->name('platform-admin.integrations.verify');
         Route::post('integrations/test-smtp', [PlatformIntegrationsController::class, 'testSmtp'])->middleware('throttle:3,5')->name('platform-admin.integrations.smtp-test');
         Route::delete('integrations/smtp', [PlatformIntegrationsController::class, 'removeSmtp'])->name('platform-admin.integrations.smtp-remove');

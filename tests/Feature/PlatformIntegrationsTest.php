@@ -40,6 +40,62 @@ it('validates Analytics identifiers and prevents unsupported SMTP ports', functi
     $this->actingAs($admin)->put(route('platform-admin.integrations.update'), ['analytics_id' => '<script>', 'smtp_port' => '25'])->assertSessionHasErrors(['analytics_id', 'smtp_port']);
 });
 
+it('saves only GA4 settings through the dedicated Platform Admin form', function () {
+    $admin = User::factory()->create(['role' => 'Platform Admin']);
+    $service = app(IntegrationSettingsService::class);
+    $service->set([
+        'google.search_console_verification' => 'keep_gsc_token',
+        'bing.token' => 'keep_bing_token',
+        'analytics.measurement_id' => 'G-OLDID12345',
+        'analytics.enabled' => false,
+        'smtp.enabled' => true,
+        'smtp.host' => 'mail.example.test',
+        'smtp.password' => 'keep-smtp-secret',
+    ]);
+
+    $this->actingAs($admin)->put(route('platform-admin.integrations.analytics.update'), [
+        'analytics_id' => 'G-1DXMF4X1FB',
+        'analytics_enabled' => '1',
+    ])->assertRedirect()->assertSessionHas('status', 'تم حفظ إعدادات Google Analytics فقط.');
+
+    expect($service->get('analytics.measurement_id'))->toBe('G-1DXMF4X1FB')
+        ->and($service->get('analytics.enabled'))->toBe('1')
+        ->and($service->get('google.search_console_verification'))->toBe('keep_gsc_token')
+        ->and($service->get('bing.token'))->toBe('keep_bing_token')
+        ->and($service->get('smtp.enabled'))->toBe('1')
+        ->and($service->get('smtp.host'))->toBe('mail.example.test')
+        ->and($service->get('smtp.password'))->toBe('keep-smtp-secret');
+});
+
+it('keeps GA4 settings when saving the other integration settings', function () {
+    $admin = User::factory()->create(['role' => 'Platform Admin']);
+    $service = app(IntegrationSettingsService::class);
+    $service->set(['analytics.measurement_id' => 'G-1DXMF4X1FB', 'analytics.enabled' => true]);
+
+    $this->actingAs($admin)->put(route('platform-admin.integrations.update'), [
+        'google_search_console_token' => '',
+        'bing_token' => '',
+        'smtp_enabled' => '0',
+    ])->assertRedirect();
+
+    expect($service->get('analytics.measurement_id'))->toBe('G-1DXMF4X1FB')
+        ->and($service->get('analytics.enabled'))->toBe('1');
+});
+
+it('restricts dedicated GA4 saving to platform admins and renders its own form', function () {
+    $organizer = User::factory()->create(['role' => 'User']);
+    $this->actingAs($organizer)->put(route('platform-admin.integrations.analytics.update'), [
+        'analytics_id' => 'G-1DXMF4X1FB',
+        'analytics_enabled' => '1',
+    ])->assertForbidden();
+
+    $admin = User::factory()->create(['role' => 'Platform Admin']);
+    $this->actingAs($admin)->get(route('platform-admin.integrations.edit'))->assertOk()
+        ->assertSee('id="analytics-settings-form"', false)
+        ->assertSee('form="analytics-settings-form"', false)
+        ->assertSee('حفظ إعدادات GA4 فقط');
+});
+
 it('applies custom SMTP to Laravel mail and restores the environment mailer when disabled', function () {
     $service = app(IntegrationSettingsService::class);
     $service->set(['smtp.enabled' => true, 'smtp.host' => 'mail.example.test', 'smtp.port' => 587, 'smtp.encryption' => 'tls', 'smtp.username' => 'owner@example.test', 'smtp.password' => 'synthetic-secret', 'smtp.from_address' => 'owner@example.test', 'smtp.from_name' => 'Hafez Test']);
