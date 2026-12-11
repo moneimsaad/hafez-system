@@ -21,6 +21,7 @@
 - نُظّم انهيار هيدر الصفحة الرئيسية حتى 1199px؛ لا يوجد overflow عند 320/360/375/390/430/768/1024/1440px، وزر القائمة يفتح ويغلق. لقطات Playwright موجودة في `output/playwright/r4-header-before` و`output/playwright/r4-header-after`؛ المقارنة 390px مطابقة بصريًا لخط الأساس، والتغيير الفعلي عند عرض الجهاز اللوحي.
 - جُهزت ثلاث مقالات محلية وأغلفتها WebP مع ALT ومصادرها في `docs/growth/drafts/`. المقالات ما زالت خارج CMS/الإنتاج؛ لا تُنشر قبل مراجعة المختص والنسخة الاحتياطية.
 - فحوص Composer وnpm والبناء نجحت؛ النسخة المرشحة المحلية لا تُعد قابلة للنشر بعد. في Hostinger لا توجد Restore Point متاحة في تبويب «استعادة وتنزيل»، ويذكر أن أول نسخة ستكون 11 ديسمبر 2026؛ لذلك توقف أي تعديل إنتاجي ولم يُنشر مقال.
+- مرشح R4 المحلي: `output/release-candidate/hafez-r4-20261211-local-final/`، من commit `a354b7cfc958f10db7103aa07dc276ff328949f7`؛ بصمة ملف SHA256SUMS هي `C9B519A005B308CCE3FD353DF364ECA449F3F3B60A1C2D9C115D0BA98B19DB5B`. اختُبر المرشح على SQLite جديدة في نسخة معزولة؛ لم يُنشر.
 - التفاصيل والقيود في [تقرير R4](R4_ACCEPTANCE_AND_DEPLOYMENT_REPORT.md). لا Hibernate/Sleep/Shutdown/Restart/Lock/Logoff.
 
 ## ما أنجز في هذه الجولة

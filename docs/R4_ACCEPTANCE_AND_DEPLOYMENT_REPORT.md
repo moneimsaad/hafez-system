@@ -66,7 +66,11 @@ No SSH upload, deployment, migration, CMS publication, DNS/SSL change, restore, 
 
 ## Release candidate and remaining actions
 
-The local package builder is `deployment/shared-hosting/prepare-package.ps1`; its checks require 13 WebP covers, exact local Vite assets, Laravel migrations, Composer production dependencies, no real `.env`, no local database/test/output/certificate files, and a SHA-256 manifest. The local candidate is intended as a generic shared-PHP candidate only. It is not a production release or provider compatibility claim. Candidate path and hashes will be appended after packaging from the final committed tree.
+The release candidate is `output/release-candidate/hafez-r4-20261211-local-final/`, built by `deployment/shared-hosting/prepare-package.ps1` from source commit `a354b7cfc958f10db7103aa07dc276ff328949f7` while the worktree was clean. It contains 7,065 payload files (34,666,246 bytes). The SHA-256 of `SHA256SUMS.txt` is `C9B519A005B308CCE3FD353DF364ECA449F3F3B60A1C2D9C115D0BA98B19DB5B`; all 7,065 listed hashes were independently recomputed and matched. The package contains local build, official brand assets, Cairo fonts, Composer production dependencies, all migrations, and 13 WebP covers; it contains no `.env`, `node_modules`, PDF, database, tests, `output/`, or developer tool directories.
+
+The candidate was copied to `output/r4-package-smoke-final/` for an isolated runtime smoke test. A new SQLite database ran all 45 migrations successfully; `storage:link` succeeded. The homepage, registration page, Vite manifest, logo, and one article cover each returned HTTP 200 with expected content types. A real browser displayed the packaged homepage and navigation; capture: `output/r4-checks/package-homepage.png`. This validates local package boot and assets, not Hostinger/MariaDB behavior. The two supplied Apache files now include a canonical `www` → apex HTTPS 301 that keeps the request path and query string. The actual production redirect chain remains untested in Apache/Hostinger. The older first candidate is retained under `output/release-candidate/hafez-r4-20261211-local-superseded/` and must not be used.
+
+The candidate is a generic shared-PHP local candidate only. It is not a production release or provider compatibility claim. Its recorded source commit predates the documentation-only commit that records this candidate; no runtime files changed after `a354b7cfc958f10db7103aa07dc276ff328949f7`.
 
 Before any production release:
 
