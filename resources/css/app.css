@@ -1191,26 +1191,6 @@ body {
 
 /* Responsive Adjustments across breakpoints */
 @media (max-width: 1199.98px) {
-    .home-stepper-track {
-        gap: .4rem;
-    }
-
-    .home-stepper-badge {
-        width: 46px;
-        height: 46px;
-        font-size: 1rem;
-    }
-
-    .home-stepper-line {
-        top: 23px;
-    }
-
-    .home-stepper-content h3 {
-        font-size: .85rem;
-    }
-}
-
-@media (max-width: 991.98px) {
     .home-header__inner {
         flex-wrap: wrap;
         gap: .65rem 1rem;
@@ -1242,6 +1222,26 @@ body {
         flex-wrap: wrap;
     }
 
+    .home-stepper-track {
+        gap: .4rem;
+    }
+
+    .home-stepper-badge {
+        width: 46px;
+        height: 46px;
+        font-size: 1rem;
+    }
+
+    .home-stepper-line {
+        top: 23px;
+    }
+
+    .home-stepper-content h3 {
+        font-size: .85rem;
+    }
+}
+
+@media (max-width: 991.98px) {
     .home-section {
         padding: 46px 0;
     }
@@ -1900,13 +1900,15 @@ body {
     .home-header__actions {
         width: 100%;
         justify-content: center;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
     }
 
     .home-header__actions .btn {
-        flex: 0 1 9.5rem;
+        flex: 1 1 8.5rem;
         min-width: 0;
-        white-space: nowrap;
+        white-space: normal;
+        line-height: 1.35;
+        text-align: center;
     }
 
     .home-audience-card,

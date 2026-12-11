@@ -59,6 +59,8 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('username-suggestion', fn (Request $request) => Limit::perMinute(10)
             ->by('username-suggestion|'.$request->ip()));
+        RateLimiter::for('username-availability', fn (Request $request) => Limit::perMinute(20)
+            ->by('username-availability|'.$request->ip()));
 
         RateLimiter::for('password-reset-request', function (Request $request) {
             $decay = config('otp.request_decay_minutes');

@@ -21,6 +21,8 @@ Route::middleware('guest')->group(function () {
     Route::get('organizer/register', [OrganizerRegistrationController::class, 'create'])->name('organizer.register');
     Route::post('organizer/username-suggestion', [OrganizerRegistrationController::class, 'suggestUsername'])
         ->middleware('throttle:username-suggestion')->name('organizer.username-suggestion');
+    Route::post('organizer/username-availability', [OrganizerRegistrationController::class, 'checkUsernameAvailability'])
+        ->middleware('throttle:username-availability')->name('organizer.username-availability');
     Route::post('organizer/register', [OrganizerRegistrationController::class, 'store'])->middleware('throttle:registration-request')->name('organizer.register.store');
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])

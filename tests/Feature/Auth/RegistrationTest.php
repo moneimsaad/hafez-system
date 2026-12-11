@@ -70,13 +70,56 @@ test('organizer registration form uses server validation and can request a free 
     $this->get('/organizer/register')
         ->assertOk()
         ->assertSee('novalidate', false)
+        ->assertSee('data-focus-first-invalid', false)
         ->assertSee('توليد اسم مستخدم')
-        ->assertSee('[A-Za-z0-9_]+', false);
+        ->assertSee('[A-Za-z0-9_]{3,50}', false)
+        ->assertSee('username-availability', false)
+        ->assertSee('username-availability-status', false);
 
     $response = $this->postJson(route('organizer.username-suggestion'), ['name' => 'Organizer QA']);
     $response->assertOk()->assertJsonStructure(['username']);
     expect($response->json('username'))->toMatch('/^[a-z0-9_]{1,50}$/');
     $this->assertDatabaseMissing('users', ['username' => $response->json('username')]);
+});
+
+test('organizer registration shows every server validation error beside its field and retains safe input', function () {
+    $payload = [
+        'name' => 'Retained Organizer Name',
+        'organization_name' => '',
+        'username' => 'ab',
+        'email' => 'not-an-email',
+        'phone' => '',
+        'password' => 'different-password',
+        'password_confirmation' => 'another-password',
+    ];
+
+    $this->from(route('organizer.register'))
+        ->post(route('organizer.register.store'), $payload)
+        ->assertSessionHasErrors(['organization_name', 'username', 'email', 'phone', 'password_confirmation'])
+        ->assertRedirect(route('organizer.register'));
+
+    $response = $this->get(route('organizer.register'))->assertOk();
+    foreach (['organization-name-error', 'username-error', 'email-error', 'phone-error', 'password-confirmation-error'] as $errorId) {
+        $response->assertSee('id="'.$errorId.'"', false);
+    }
+    foreach (['organization_name', 'username', 'email', 'phone', 'password_confirmation'] as $field) {
+        $response->assertSee('data-field-error-for="'.$field.'"', false);
+    }
+    $response->assertSee('value="Retained Organizer Name"', false)
+        ->assertSee('name="name"', false)
+        ->assertDontSee('different-password')
+        ->assertDontSee('another-password');
+});
+
+test('empty registration form displays no false confirmation error and all validation text is localized', function () {
+    $this->from(route('organizer.register'))
+        ->post(route('organizer.register.store'), [])
+        ->assertSessionHasErrors(['name', 'organization_name', 'username', 'email', 'phone', 'password'])
+        ->assertSessionDoesntHaveErrors('password_confirmation');
+
+    $response = $this->get(route('organizer.register'))->assertOk();
+    $response->assertDontSee('The تأكيد كلمة المرور field must be a string.')
+        ->assertDontSee('Please fill out this field.');
 });
 
 test('email verification notification uses the Hafez Arabic template with a signed verification URL', function () {

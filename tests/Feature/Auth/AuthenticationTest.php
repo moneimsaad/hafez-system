@@ -13,7 +13,7 @@ test('login screen can be rendered', function () {
 test('organizer registration username pattern is valid in modern browsers', function () {
     $this->get(route('organizer.register'))
         ->assertOk()
-        ->assertSee('pattern="[A-Za-z0-9_]+"', false)
+        ->assertSee('pattern="[A-Za-z0-9_]{3,50}"', false)
         ->assertSee('novalidate', false);
 });
 

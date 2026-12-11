@@ -24,7 +24,7 @@ class ProfileUpdateRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'organization_name' => ['nullable', 'string', 'max:255'],
             'username' => [
-                'nullable', 'string', 'max:50', 'regex:/^[a-z0-9_]+$/',
+                'nullable', 'string', 'max:50', 'regex:/^[a-z0-9_]{3,50}$/',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
             'phone' => ['nullable', 'string', 'max:30'],
@@ -38,6 +38,14 @@ class ProfileUpdateRequest extends FormRequest
             'organization_name' => 'اسم الجهة',
             'username' => 'اسم المستخدم',
             'phone' => 'رقم الهاتف',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'username.regex' => 'اسم المستخدم يجب أن يتكون من 3 إلى 50 حرفاً إنجليزياً أو رقماً أو شرطة سفلية.',
+            'username.unique' => 'اسم المستخدم مستخدم بالفعل، اختر اسماً آخر.',
         ];
     }
 }

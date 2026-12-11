@@ -44,7 +44,7 @@ class StoreOrganizerRegistrationRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'organization_name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9_]+$/', $usernameUnique],
+            'username' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9_]{3,50}$/', $usernameUnique],
             'email' => [
                 'required',
                 'string',
@@ -58,8 +58,18 @@ class StoreOrganizerRegistrationRequest extends FormRequest
                 }),
             ],
             'phone' => ['required', 'string', 'max:255'],
-            'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'password' => ['required', Rules\Password::defaults()],
+            'password_confirmation' => ['nullable', 'required_with:password', 'string'],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            if ($this->filled('password') && $this->input('password') !== $this->input('password_confirmation')) {
+                $validator->errors()->add('password_confirmation', 'تأكيد كلمة المرور غير مطابق.');
+            }
+        });
     }
 
     private function pendingRegistrationUser(): ?User
@@ -82,15 +92,16 @@ class StoreOrganizerRegistrationRequest extends FormRequest
     {
         return [
             'required' => 'حقل :attribute مطلوب.',
+            'string' => 'يرجى إدخال نص صالح في حقل :attribute.',
             'email' => 'يرجى إدخال بريد إلكتروني صحيح.',
             'unique' => ':attribute مستخدم بالفعل، اختر اسماً آخر.',
-            'regex' => 'اسم المستخدم يجب أن يتكون من أحرف إنجليزية وأرقام وشرطة سفلية فقط.',
-            'confirmed' => 'تأكيد كلمة المرور غير مطابق.',
+            'regex' => 'اسم المستخدم يجب أن يتكون من 3 إلى 50 حرفاً إنجليزياً أو رقماً أو شرطة سفلية.',
+            'required_with' => 'يرجى تأكيد كلمة المرور.',
         ];
     }
 
     public function attributes(): array
     {
-        return ['name' => 'الاسم', 'organization_name' => 'اسم الجهة', 'username' => 'اسم المستخدم', 'email' => 'البريد الإلكتروني', 'phone' => 'الهاتف', 'password' => 'كلمة المرور'];
+        return ['name' => 'الاسم', 'organization_name' => 'اسم الجهة', 'username' => 'اسم المستخدم', 'email' => 'البريد الإلكتروني', 'phone' => 'الهاتف', 'password' => 'كلمة المرور', 'password_confirmation' => 'تأكيد كلمة المرور'];
     }
 }

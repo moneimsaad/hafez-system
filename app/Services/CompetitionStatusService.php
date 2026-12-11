@@ -79,7 +79,12 @@ class CompetitionStatusService
 
         $now = Carbon::now();
 
-        return $now->between($competition->registration_start_date, $competition->registration_end_date);
+        if ($now->gt($competition->registration_end_date)) {
+            return false;
+        }
+
+        return $this->hasManualRegistrationOverride($competition)
+            || $now->gte($competition->registration_start_date);
     }
 
     /** @return array{label: string, message: string, tone: string, is_open: bool} */
@@ -118,7 +123,11 @@ class CompetitionStatusService
         }
 
         $now = Carbon::now();
-        if ($now->lt($competition->registration_start_date)) {
+        if ($now->gt($competition->registration_end_date)) {
+            return ['label' => 'انتهت فترة التسجيل', 'message' => 'انتهت فترة التسجيل في هذه المسابقة.', 'tone' => 'secondary', 'is_open' => false];
+        }
+
+        if ($now->lt($competition->registration_start_date) && ! $this->hasManualRegistrationOverride($competition)) {
             return [
                 'label' => 'يفتح التسجيل قريباً',
                 'message' => 'يفتح التسجيل يوم '.$competition->registration_start_date->format('Y-m-d').' الساعة '.$competition->registration_start_date->format('H:i').'.',
@@ -127,10 +136,12 @@ class CompetitionStatusService
             ];
         }
 
-        if ($now->gt($competition->registration_end_date)) {
-            return ['label' => 'انتهت فترة التسجيل', 'message' => 'انتهت فترة التسجيل في هذه المسابقة.', 'tone' => 'secondary', 'is_open' => false];
-        }
-
         return ['label' => 'مفتوح للتسجيل', 'message' => 'التسجيل متاح الآن حتى '.$competition->registration_end_date->format('Y-m-d').' الساعة '.$competition->registration_end_date->format('H:i').'.', 'tone' => 'success', 'is_open' => true];
+    }
+
+    private function hasManualRegistrationOverride(Competition $competition): bool
+    {
+        return $competition->registration_manually_opened_at !== null
+            && $this->lifecycle->state($competition) === CompetitionLifecycleService::REGISTRATION_OPEN;
     }
 }

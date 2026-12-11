@@ -15,6 +15,7 @@ docs/*
 !docs/PRODUCTION_BOOTSTRAP_AND_CONTENT_IMPORT.md
 !docs/HAFEZ_MASTER_PROGRESS.md
 !docs/OWNER_ACTION_CHECKLIST.md
+!docs/R4_ACCEPTANCE_AND_DEPLOYMENT_REPORT.md
 !docs/growth/
 docs/growth/*
 !docs/growth/MARKET_RESEARCH.md
@@ -37,6 +38,7 @@ docs/growth/drafts/*
 !docs/growth/drafts/competition-day-operations.md
 !docs/growth/drafts/participant-data-minimization.md
 !docs/growth/drafts/post-competition-archive.md
+!docs/growth/drafts/R4_COVER_IMAGE_SOURCES.md
 .env
 .env.backup
 .env.production

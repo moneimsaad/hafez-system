@@ -9,11 +9,17 @@ use Illuminate\Validation\ValidationException;
 class CompetitionLifecycleService
 {
     public const DRAFT = 'Draft';
+
     public const PUBLISHED = 'Published';
+
     public const REGISTRATION_OPEN = 'Registration Open';
+
     public const REGISTRATION_CLOSED = 'Registration Closed';
+
     public const EVALUATION = 'Evaluation';
+
     public const RESULTS_PUBLISHED = 'Results Published';
+
     public const COMPLETED = 'Completed';
 
     /** @return array<int, string> */
@@ -242,7 +248,10 @@ class CompetitionLifecycleService
                 throw ValidationException::withMessages(['status' => 'يجب توليد نتيجة واحدة على الأقل قبل نشر النتائج.']);
             }
 
-            $competition->update(['status' => $target]);
+            $competition->update([
+                'status' => $target,
+                'registration_manually_opened_at' => $target === self::REGISTRATION_OPEN ? now() : null,
+            ]);
 
             return $competition->refresh();
         });
@@ -266,5 +275,4 @@ class CompetitionLifecycleService
     {
         return in_array(strtolower(trim((string) $competition->status)), ['active', 'open for registration'], true);
     }
-
 }

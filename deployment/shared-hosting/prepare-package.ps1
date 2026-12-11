@@ -134,8 +134,8 @@ foreach ($directory in @('build', 'brand', 'fonts')) {
 # and article pages. Keep their complete set in sync with the source tree.
 $knowledgeCoverSource = Join-Path $repoRoot 'public\knowledge-preview\covers'
 $knowledgeCovers = @(Get-ChildItem -LiteralPath $knowledgeCoverSource -File -Filter '*.webp')
-if ($knowledgeCovers.Count -ne 10) {
-    throw "Expected exactly 10 local WebP knowledge covers; found $($knowledgeCovers.Count)."
+if ($knowledgeCovers.Count -ne 13) {
+    throw "Expected 13 local WebP knowledge covers (10 existing articles and 3 R4 drafts); found $($knowledgeCovers.Count)."
 }
 
 foreach ($file in @('artisan', 'composer.json', 'composer.lock', '.env.example')) {
@@ -231,7 +231,7 @@ contents, and existing frontend assets backed up and preserved. Never overwrite 
 
 The package includes a placeholder-only .env.example and Hostinger deployment/bootstrap instructions, all Laravel application source and migrations, the explicit, non-overwriting AdminUserSeeder,
 and the conflict-safe article importer with ten approved article records that are always inserted as drafts,
-Composer production dependencies, Vite build assets, public/brand, public/fonts and the ten local
+Composer production dependencies, Vite build assets, public/brand, public/fonts and thirteen local
 knowledge covers at storage/app/public/knowledge-preview/covers (served through the Laravel public
 storage link), plus otherwise empty writable runtime directories. It excludes secrets, real environment files, databases, SQL dumps,
 uploads, PDFs/certificates, logs, tests, QA fixtures, docs, Git metadata, node_modules and dev tools.
@@ -264,6 +264,6 @@ if ($verified -ne $filesToHash.Count) { throw 'Manifest entry count does not mat
 Write-Output "Candidate prepared and verified: $target"
 Write-Output "Payload files (excluding SHA256SUMS.txt): $verified"
 Write-Output "Payload bytes: $((Get-ChildItem -LiteralPath $target -File -Recurse | Measure-Object -Property Length -Sum).Sum)"
-Write-Output "Included runtime assets: public/brand, public/fonts, public/build, storage/app/public/knowledge-preview/covers"
+Write-Output "Included runtime assets: public/brand, public/fonts, public/build, storage/app/public/knowledge-preview/covers (13 WebP files)"
 Write-Output "Included bootstrap: safe Platform Admin provisioner and ten-article draft importer (no user data)"
 Write-Output "No production host was contacted; no deployment was performed."

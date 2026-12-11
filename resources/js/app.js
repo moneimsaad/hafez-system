@@ -161,6 +161,37 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.querySelectorAll('form[data-focus-first-invalid]').forEach((form) => {
+        form.querySelectorAll('input, select, textarea').forEach((field) => {
+            if (field.matches('[data-password-confirmation]')) return;
+
+            const clearCorrectedServerError = () => {
+                if (field.getAttribute('aria-invalid')?.trim() !== 'true' || !field.validity.valid) return;
+
+                field.classList.remove('is-invalid');
+                field.setAttribute('aria-invalid', 'false');
+
+                const errors = [...form.querySelectorAll('[data-field-error-for]')]
+                    .filter((error) => error.dataset.fieldErrorFor === field.id);
+                errors.forEach((error) => {
+                    const message = error.textContent.trim();
+                    form.querySelectorAll('[data-validation-summary-list] li').forEach((item) => {
+                        if (item.textContent.trim() === message) item.remove();
+                    });
+                    error.remove();
+                });
+
+                const describedBy = (field.getAttribute('aria-describedby') || '')
+                    .split(/\s+/)
+                    .filter((id) => !errors.some((error) => error.id === id));
+                field.setAttribute('aria-describedby', describedBy.join(' '));
+            };
+
+            field.addEventListener('input', clearCorrectedServerError);
+            field.addEventListener('change', clearCorrectedServerError);
+        });
+    });
+
+    document.querySelectorAll('form[data-focus-first-invalid]').forEach((form) => {
         const invalidFields = [...form.querySelectorAll('.is-invalid, [aria-invalid="true"]')];
         invalidFields.forEach((field) => field.closest('details')?.setAttribute('open', ''));
         const invalid = invalidFields.find((field) => {
@@ -381,15 +412,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const updateMatchState = () => {
             const mismatch = confirmation.value !== '' && password.value !== confirmation.value;
             confirmation.setCustomValidity(mismatch ? 'تأكيد كلمة المرور غير مطابق.' : '');
-            confirmation.classList.toggle('is-invalid', mismatch);
-            confirmation.setAttribute('aria-invalid', String(mismatch));
+            const serverError = feedback?.dataset.serverError === 'true';
+            confirmation.classList.toggle('is-invalid', mismatch || serverError);
+            confirmation.setAttribute('aria-invalid', String(mismatch || serverError));
             if (feedback) {
-                feedback.hidden = !mismatch;
+                feedback.hidden = !(mismatch || serverError);
             }
         };
 
-        password.addEventListener('input', updateMatchState);
-        confirmation.addEventListener('input', updateMatchState);
+        const handlePasswordInput = () => {
+            if (feedback?.dataset.serverError === 'true') {
+                delete feedback.dataset.serverError;
+                feedback.classList.remove('d-block');
+            }
+            updateMatchState();
+        };
+
+        password.addEventListener('input', handlePasswordInput);
+        confirmation.addEventListener('input', handlePasswordInput);
         form.addEventListener('submit', updateMatchState);
         updateMatchState();
     });

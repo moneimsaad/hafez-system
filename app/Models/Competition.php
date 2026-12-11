@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CompetitionStatusService;
 use Illuminate\Database\Eloquent\Model;
 
 class Competition extends Model
@@ -13,6 +14,7 @@ class Competition extends Model
         'additional_terms',
         'registration_start_date',
         'registration_end_date',
+        'registration_manually_opened_at',
         'exam_start_date',
         'exam_end_date',
         'location',
@@ -28,6 +30,7 @@ class Competition extends Model
         return [
             'registration_start_date' => 'datetime',
             'registration_end_date' => 'datetime',
+            'registration_manually_opened_at' => 'datetime',
             'exam_start_date' => 'datetime',
             'exam_end_date' => 'datetime',
             'rules' => 'array',
@@ -37,12 +40,12 @@ class Competition extends Model
 
     public function getDisplayStatusAttribute(): string
     {
-        return app(\App\Services\CompetitionStatusService::class)->displayStatus($this);
+        return app(CompetitionStatusService::class)->displayStatus($this);
     }
 
     public function getRegistrationReadyAttribute(): bool
     {
-        return app(\App\Services\CompetitionStatusService::class)->isReady($this);
+        return app(CompetitionStatusService::class)->isReady($this);
     }
 
     public function creator()

@@ -1,15 +1,16 @@
 <?php
 
+use App\Models\Certificate;
 use App\Models\Competition;
 use App\Models\CompetitionBranch;
 use App\Models\CompetitionLevel;
-use App\Models\Certificate;
 use App\Models\Evaluation;
 use App\Models\Registration;
 use App\Models\Result;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\CompetitionLifecycleService;
+use App\Services\CompetitionStatusService;
 use Illuminate\Validation\ValidationException;
 
 function lifecycleTestCompetition(User $owner, string $status = CompetitionLifecycleService::DRAFT, string $scope = 'nationwide'): Competition
@@ -112,6 +113,68 @@ test('published competitions do not accept registrations until registration is o
     expect(Registration::query()->count())->toBe(1);
 });
 
+test('manually opening a scheduled competition makes its public form and server registration available before the start time', function () {
+    $owner = User::factory()->create(['username' => 'manual-open-owner']);
+    $competition = lifecycleTestCompetition($owner, CompetitionLifecycleService::PUBLISHED);
+    $competition->update([
+        'registration_start_date' => now()->addDays(3),
+        'registration_end_date' => now()->addDays(7),
+    ]);
+    $branch = $competition->competitionBranches()->firstOrFail();
+
+    expect(app(CompetitionStatusService::class)->isRegistrationOpen($competition->fresh()))->toBeFalse();
+
+    $this->actingAs($owner)->post(route('competitions.status.update', $competition), [
+        'status' => CompetitionLifecycleService::REGISTRATION_OPEN,
+        'expected_status' => CompetitionLifecycleService::PUBLISHED,
+    ])->assertRedirect();
+
+    $competition->refresh();
+    expect(app(CompetitionStatusService::class)->isRegistrationOpen($competition))->toBeTrue();
+    expect($competition->registration_manually_opened_at)->not->toBeNull()
+        ->and($competition->registration_start_date->toDateString())->toBe(now()->addDays(3)->toDateString());
+    $this->get(route('competitions.public-register-canonical', [$owner->username, $competition->competition_number]))
+        ->assertOk()
+        ->assertSee('إرسال طلب التسجيل')
+        ->assertDontSee('التسجيل غير متاح حالياً');
+
+    $payload = [
+        'competition_id' => $competition->id,
+        'branch_id' => $branch->id,
+        'full_name' => 'Manual Opening Student',
+        'birth_date' => '2012-01-01',
+        'gender' => 'Male',
+        'phone' => '01012345678',
+        'parent_phone' => '01112345678',
+    ];
+    $this->post(route('registrations.store'), $payload)->assertRedirect(route('registrations.success'));
+    expect(Registration::query()->where('competition_id', $competition->id)->count())->toBe(1);
+
+    app(CompetitionLifecycleService::class)->transition($competition->fresh(), CompetitionLifecycleService::REGISTRATION_CLOSED, CompetitionLifecycleService::REGISTRATION_OPEN);
+    expect(app(CompetitionStatusService::class)->isRegistrationOpen($competition->fresh()))->toBeFalse();
+    expect($competition->fresh()->registration_manually_opened_at)->toBeNull();
+    $this->post(route('registrations.store'), [...$payload, 'phone' => '01012345679', 'parent_phone' => '01112345679'])
+        ->assertSessionHasErrors('competition_id');
+    expect(Registration::query()->where('competition_id', $competition->id)->count())->toBe(1);
+});
+
+test('manual opening does not bypass the scheduled end time or archived status', function () {
+    $owner = User::factory()->create();
+    $competition = lifecycleTestCompetition($owner, CompetitionLifecycleService::REGISTRATION_OPEN);
+    $competition->update(['registration_start_date' => now()->addDay(), 'registration_end_date' => now()->subSecond()]);
+
+    expect(app(CompetitionStatusService::class)->isRegistrationOpen($competition->fresh()))->toBeFalse()
+        ->and(app(CompetitionStatusService::class)->registrationAvailability($competition->fresh())['label'])->toBe('انتهت فترة التسجيل');
+
+    $competition->update([
+        'status' => 'Archived',
+        'registration_start_date' => now()->addDay(),
+        'registration_end_date' => now()->addDays(2),
+    ]);
+    expect(app(CompetitionStatusService::class)->isRegistrationOpen($competition->fresh()))->toBeFalse()
+        ->and(app(CompetitionStatusService::class)->registrationAvailability($competition->fresh())['label'])->toBe('المسابقة مؤرشفة');
+});
+
 test('branch and reusable level edits are blocked after historical registrations', function () {
     $owner = User::factory()->create();
     $competition = lifecycleTestCompetition($owner);
@@ -134,8 +197,8 @@ test('branch and reusable level edits are blocked after historical registrations
         'registered_at' => now(),
     ]);
 
-    expect(fn () => $branch->update(['name' => 'Changed Level']))->toThrow(\LogicException::class);
-    expect(fn () => $branch->update(['competition_id' => null]))->toThrow(\LogicException::class);
+    expect(fn () => $branch->update(['name' => 'Changed Level']))->toThrow(LogicException::class);
+    expect(fn () => $branch->update(['competition_id' => null]))->toThrow(LogicException::class);
 
     $level = CompetitionLevel::create([
         'name' => 'Reusable Historical Level',
@@ -172,7 +235,7 @@ test('branch and reusable level edits are blocked after historical registrations
         'registered_at' => now(),
     ]);
 
-    expect(fn () => $level->update(['description' => 'Changed after history']))->toThrow(\LogicException::class);
+    expect(fn () => $level->update(['description' => 'Changed after history']))->toThrow(LogicException::class);
 });
 
 test('lifecycle action guards match the competition state', function () {
