@@ -2,6 +2,7 @@
 
 use App\Models\Article;
 use App\Models\User;
+use App\Services\ArticleAuthorPresenter;
 use App\Services\ArticleMarkdownRenderer;
 use Database\Seeders\SeoArticleDraftSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -192,6 +193,24 @@ test('isolated article previews show the public author and matching Article stru
         ->assertSee('"author":{"@type":"Person","name":"منعم سعد","url":"https://www.linkedin.com/in/moneimbadr/"}', false);
 
     $this->assertDatabaseMissing('users', ['name' => 'منعم سعد']);
+});
+
+test('the three reviewed R4 articles use the approved public author without an internal account link', function () {
+    $presenter = app(ArticleAuthorPresenter::class);
+    $expected = [
+        'competition-day-operations',
+        'participant-data-minimization',
+        'post-competition-archive',
+    ];
+
+    foreach ($expected as $slug) {
+        $author = $presenter->forArticle(new Article(['slug' => $slug]));
+
+        expect($author)->toBe([
+            'name' => 'منعم سعد',
+            'linkedin_url' => 'https://www.linkedin.com/in/moneimbadr/',
+        ]);
+    }
 });
 
 test('preview author LinkedIn link is omitted when missing or outside the confirmed HTTPS LinkedIn profile format', function () {

@@ -17,6 +17,9 @@ return [
             'digital-certificates-and-verification',
             'quran-competition-organization-checklist',
             'quran-competition-organization-mistakes',
+            'competition-day-operations',
+            'participant-data-minimization',
+            'post-competition-archive',
         ],
     ],
 
