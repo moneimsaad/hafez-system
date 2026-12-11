@@ -3,6 +3,11 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Preserve the production canonical host behavior if this package root
+    # replaces the web root rules. Apache keeps the request path and query.
+    RewriteCond %{HTTP_HOST} ^www\.hafez-system\.com$ [NC]
+    RewriteRule ^ https://hafez-system.com%{REQUEST_URI} [R=301,L,NE]
+
     # Never expose Laravel internals, local credentials, package metadata or
     # test artifacts when the archive root is used as the document root.
     RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,NC,L]

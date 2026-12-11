@@ -5,6 +5,10 @@
 
     RewriteEngine On
 
+    # Canonicalize www while preserving the request path and query string.
+    RewriteCond %{HTTP_HOST} ^www\.hafez-system\.com$ [NC]
+    RewriteRule ^ https://hafez-system.com%{REQUEST_URI} [R=301,L,NE]
+
     # Certificate PDFs are served only through the authorized controller.
     RewriteRule ^storage/certificates(?:/|$) - [F,NC,L]
 
