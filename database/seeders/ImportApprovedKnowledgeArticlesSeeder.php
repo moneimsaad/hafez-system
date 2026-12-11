@@ -5,10 +5,12 @@ namespace Database\Seeders;
 use App\Models\Article;
 use App\Models\ArticleSlugRedirect;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use JsonException;
 use RuntimeException;
+use Throwable;
 
 class ImportApprovedKnowledgeArticlesSeeder extends Seeder
 {
@@ -23,6 +25,13 @@ class ImportApprovedKnowledgeArticlesSeeder extends Seeder
         'digital-certificates-and-verification',
         'quran-competition-organization-checklist',
         'quran-competition-organization-mistakes',
+        'competition-day-operations',
+        'post-competition-archive',
+    ];
+
+    private const APPROVED_PUBLISHED_SLUGS = [
+        'competition-day-operations',
+        'post-competition-archive',
     ];
 
     public function run(): void
@@ -72,18 +81,20 @@ class ImportApprovedKnowledgeArticlesSeeder extends Seeder
                     'category' => $item['category'],
                     'author_id' => null,
                     'created_by' => null,
-                    'status' => 'draft',
+                    'status' => $item['status'] ?? 'draft',
                     'seo_title' => $item['seo_title'],
                     'meta_description' => $item['meta_description'],
                     'canonical_url' => $item['canonical_url'],
-                    'published_at' => null,
+                    'published_at' => ($item['status'] ?? 'draft') === 'published'
+                        ? Carbon::parse($item['published_at'])->setTimezone(config('app.timezone'))
+                        : null,
                 ]);
 
                 $inserted++;
             }
         });
 
-        $this->command?->info("Knowledge article import complete: {$inserted} inserted as drafts; {$skipped} existing slugs left unchanged.");
+        $this->command?->info("Knowledge article import complete: {$inserted} inserted; {$skipped} existing slugs left unchanged.");
     }
 
     private function validatePayload(mixed $payload): void
@@ -103,7 +114,7 @@ class ImportApprovedKnowledgeArticlesSeeder extends Seeder
         $expected = self::EXPECTED_SLUGS;
         sort($expected);
         if ($slugs !== $expected || count($payload['articles']) !== count(self::EXPECTED_SLUGS)) {
-            throw new RuntimeException('The import must contain exactly the ten approved knowledge article slugs.');
+            throw new RuntimeException('The import must contain exactly the twelve approved knowledge article slugs.');
         }
 
         $categories = array_keys(config('knowledge.categories', []));
@@ -120,6 +131,26 @@ class ImportApprovedKnowledgeArticlesSeeder extends Seeder
                 || ! str_starts_with((string) $item['cover_image_path'], 'knowledge-preview/covers/')
                 || ($item['canonical_url'] !== null && ! is_string($item['canonical_url']))) {
                 throw new RuntimeException("The article import contains an invalid category, cover or canonical value: {$item['slug']}");
+            }
+
+            $status = $item['status'] ?? 'draft';
+            if (! in_array($status, ['draft', 'published'], true)) {
+                throw new RuntimeException("The article import contains an invalid status: {$item['slug']}");
+            }
+
+            if ($status === 'published') {
+                $publishedAt = $item['published_at'] ?? null;
+                if (! in_array($item['slug'], self::APPROVED_PUBLISHED_SLUGS, true)
+                    || ! is_string($publishedAt)
+                    || ! preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/D', $publishedAt)) {
+                    throw new RuntimeException("The published article import has an unapproved slug or invalid publication date: {$item['slug']}");
+                }
+
+                try {
+                    Carbon::parse($publishedAt);
+                } catch (Throwable $exception) {
+                    throw new RuntimeException("A published article import needs a valid publication date: {$item['slug']}", previous: $exception);
+                }
             }
         }
     }

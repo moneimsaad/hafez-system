@@ -21,15 +21,17 @@ function prepareApprovedArticleCovers(): array
     return $payload;
 }
 
-it('imports exactly ten public article records as drafts without users or publication dates', function () {
+it('imports the ten existing public records as drafts and two explicitly approved production articles as published', function () {
     prepareApprovedArticleCovers();
     $usersBefore = User::count();
 
     $this->seed(ImportApprovedKnowledgeArticlesSeeder::class);
 
-    expect(Article::count())->toBe(10)
-        ->and(Article::where('status', '!=', 'draft')->count())->toBe(0)
-        ->and(Article::whereNotNull('published_at')->count())->toBe(0)
+    expect(Article::count())->toBe(12)
+        ->and(Article::where('status', 'draft')->count())->toBe(10)
+        ->and(Article::where('status', 'published')->count())->toBe(2)
+        ->and(Article::where('slug', 'competition-day-operations')->first()->published_at->toIso8601String())->toBe('2026-12-11T13:47:36+00:00')
+        ->and(Article::where('slug', 'post-competition-archive')->first()->published_at->toIso8601String())->toBe('2026-12-11T15:09:33+00:00')
         ->and(Article::whereNotNull('author_id')->orWhereNotNull('created_by')->count())->toBe(0)
         ->and(User::count())->toBe($usersBefore);
 });
@@ -49,7 +51,7 @@ it('is idempotent and never overwrites an existing article with the same slug', 
     $this->seed(ImportApprovedKnowledgeArticlesSeeder::class);
     $this->seed(ImportApprovedKnowledgeArticlesSeeder::class);
 
-    expect(Article::count())->toBe(10)
+    expect(Article::count())->toBe(12)
         ->and($existing->fresh()->title)->toBe('Existing approved record')
         ->and($existing->fresh()->body)->toBe('Preserve this content')
         ->and($existing->fresh()->status)->toBe('published')
