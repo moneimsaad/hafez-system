@@ -79,12 +79,8 @@ class CompetitionStatusService
 
         $now = Carbon::now();
 
-        if ($now->gt($competition->registration_end_date)) {
-            return false;
-        }
-
-        return $this->hasManualRegistrationOverride($competition)
-            || $now->gte($competition->registration_start_date);
+        return ! $now->gt($competition->registration_end_date)
+            && ($this->hasManualRegistrationOverride($competition) || $now->gte($competition->registration_start_date));
     }
 
     /** @return array{label: string, message: string, tone: string, is_open: bool} */
@@ -130,7 +126,7 @@ class CompetitionStatusService
         if ($now->lt($competition->registration_start_date) && ! $this->hasManualRegistrationOverride($competition)) {
             return [
                 'label' => 'يفتح التسجيل قريباً',
-                'message' => 'يفتح التسجيل يوم '.$competition->registration_start_date->format('Y-m-d').' الساعة '.$competition->registration_start_date->format('H:i').'.',
+                'message' => 'يفتح التسجيل عند حلول الموعد المحدد.',
                 'tone' => 'warning',
                 'is_open' => false,
             ];

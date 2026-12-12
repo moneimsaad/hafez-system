@@ -190,6 +190,9 @@ test('public registration page reports a scheduled opening time instead of claim
         ->assertOk()
         ->assertSee('يفتح التسجيل قريباً')
         ->assertSee($competition->fresh()->registration_start_date->format('Y-m-d'))
+        ->assertSee('>'.$competition->fresh()->registration_start_date->utc()->format('Y-m-d H:i').'</time>', false)
+        ->assertSee('>'.$competition->fresh()->registration_end_date->utc()->format('Y-m-d H:i').'</time>', false)
+        ->assertSee('data-localized-timezone', false)
         ->assertDontSee('انتهت فترة التسجيل في هذه المسابقة');
 });
 

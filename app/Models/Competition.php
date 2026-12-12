@@ -17,6 +17,7 @@ class Competition extends Model
         'registration_manually_opened_at',
         'exam_start_date',
         'exam_end_date',
+        'organizer_timezone',
         'location',
         'status',
         'rules',

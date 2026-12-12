@@ -3,15 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreCompetitionRequest;
-use App\Http\Requests\UpdateCompetitionRequest;
 use App\Http\Requests\TransitionCompetitionStatusRequest;
+use App\Http\Requests\UpdateCompetitionRequest;
 use App\Models\Competition;
 use App\Models\User;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\DB;
 use App\Services\AuditLogService;
-use App\Services\CompetitionScoringRulesService;
 use App\Services\CompetitionLifecycleService;
+use App\Services\CompetitionScheduleTimeService;
+use App\Services\CompetitionScoringRulesService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class CompetitionController extends Controller
 {
@@ -23,19 +24,23 @@ class CompetitionController extends Controller
             $query->where(fn ($q) => $q->where('title', 'like', "%{$search}%")->orWhere('location', 'like', "%{$search}%"));
         }
         $competitions = $query->with('creator')->withCount('competitionBranches')->latest()->paginate(15)->withQueryString();
+
         return view('competition.index', compact('competitions'));
     }
 
     public function create()
     {
         Gate::authorize('create', Competition::class);
+
         return view('competition.create');
     }
 
-    public function store(StoreCompetitionRequest $request, AuditLogService $audit, CompetitionScoringRulesService $scoringRules)
+    public function store(StoreCompetitionRequest $request, AuditLogService $audit, CompetitionScoringRulesService $scoringRules, CompetitionScheduleTimeService $scheduleTime)
     {
         Gate::authorize('create', Competition::class);
         $data = $request->validated();
+        $data['organizer_timezone'] = $data['organizer_timezone'] ?? 'UTC';
+        $data = $scheduleTime->convertInputDates($data);
         $data['created_by'] = $request->user()->id;
         $data['status'] = 'Draft';
         $data['publication_scope'] = $data['publication_scope'] ?? 'unlisted';
@@ -50,9 +55,11 @@ class CompetitionController extends Controller
                 ->where('created_by', $data['created_by'])
                 ->max('competition_number')) + 1;
             $data['competition_number'] = $nextNumber;
+
             return Competition::create($data);
         });
         $audit->record($request->user()->id, 'created', $competition, null, null, $competition->only(['title', 'status']));
+
         return redirect()->route('competitions.show', $competition)->with('status', 'تم إنشاء المسابقة بنجاح.');
     }
 
@@ -62,6 +69,7 @@ class CompetitionController extends Controller
         // The status service can use this collection instead of querying
         // competition_branches again while rendering the details page.
         $competition->load('competitionBranches');
+
         return view('competition.show', [
             'competition' => $competition,
             'availableTransitions' => $lifecycle->availableTransitions($competition),
@@ -87,13 +95,16 @@ class CompetitionController extends Controller
     public function edit(Competition $competition)
     {
         Gate::authorize('update', $competition);
+
         return view('competition.edit', compact('competition'));
     }
 
-    public function update(UpdateCompetitionRequest $request, Competition $competition, AuditLogService $audit, CompetitionScoringRulesService $scoringRules)
+    public function update(UpdateCompetitionRequest $request, Competition $competition, AuditLogService $audit, CompetitionScoringRulesService $scoringRules, CompetitionScheduleTimeService $scheduleTime)
     {
         Gate::authorize('update', $competition);
         $data = $request->validated();
+        $data['organizer_timezone'] = $data['organizer_timezone'] ?? $competition->organizer_timezone ?? 'UTC';
+        $data = $scheduleTime->convertInputDates($data);
         $data['publication_scope'] = $data['publication_scope'] ?? $competition->publication_scope ?? 'unlisted';
         $data['target_governorate'] = $data['publication_scope'] === 'governorate' ? ($data['target_governorate'] ?? null) : null;
         $data['rules'] = $scoringRules->mergeCriteria($competition->rules, $request->boolean('custom_scoring'), $data['scoring_criteria'] ?? []);
@@ -106,6 +117,7 @@ class CompetitionController extends Controller
         unset($data['custom_scoring'], $data['scoring_criteria']);
         $competition->update($data);
         $audit->record($request->user()->id, 'updated', $competition, null, $competition->getOriginal(), $competition->getAttributes());
+
         return redirect()->route('competitions.show', $competition)->with('status', 'تم تحديث المسابقة بنجاح.');
     }
 
@@ -115,6 +127,7 @@ class CompetitionController extends Controller
         $old = $competition->getAttributes();
         $competition->delete();
         $audit->record(auth()->id(), 'deleted', $competition, $competition->getKey(), $old, null);
+
         return redirect()->route('competitions.index')->with('status', 'تم حذف المسابقة بنجاح.');
     }
 }

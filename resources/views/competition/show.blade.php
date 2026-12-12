@@ -124,9 +124,9 @@
                     <dt class="col-sm-3">نطاق الإتاحة</dt>
                     <dd class="col-sm-9">{{ $competition->publication_scope === 'nationwide' ? 'جميع محافظات مصر' : ($competition->publication_scope === 'governorate' ? 'محافظة '.$competition->target_governorate : 'خاص بالرابط فقط') }}</dd>
                     <dt class="col-sm-3">فترة التسجيل</dt>
-                    <dd class="col-sm-9">{{ $competition->registration_start_date?->format('Y-m-d H:i') }} إلى {{ $competition->registration_end_date?->format('Y-m-d H:i') }}</dd>
+                    <dd class="col-sm-9"><x-ui.localized-time :value="$competition->registration_start_date" /> — <x-ui.localized-time :value="$competition->registration_end_date" /></dd>
                     <dt class="col-sm-3">فترة الاختبارات</dt>
-                    <dd class="col-sm-9">{{ $competition->exam_start_date?->format('Y-m-d H:i') }} إلى {{ $competition->exam_end_date?->format('Y-m-d H:i') }}</dd>
+                    <dd class="col-sm-9"><x-ui.localized-time :value="$competition->exam_start_date" /> — <x-ui.localized-time :value="$competition->exam_end_date" /></dd>
                 </dl>
             </div>
         </div>

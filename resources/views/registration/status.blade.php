@@ -6,11 +6,16 @@
     <x-seo-meta title="متابعة التسجيل | سيستم حافظ" description="تابع حالة طلب تسجيلك في المسابقة باستخدام رقم التسجيل." canonical="/registration-status" robots="noindex,follow" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="hafez-registration-status-page">
+<body class="hafez-registration-status-page hafez-public-shell">
+<x-public-header />
 <main class="hafez-registration-status-shell" aria-labelledby="registration-status-title">
+    <x-public-backdrop />
     <section class="hafez-registration-status-card">
-        <div class="hafez-registration-status-brand" aria-label="Hafez System">Hafez System</div>
-        <p class="hafez-registration-status-kicker">منصة إدارة مسابقات حفظ القرآن</p>
+        <div class="hafez-registration-status-brand" aria-label="Hafez System">
+            <img src="{{ asset('brand/hafez-community-mark-256.png') }}" alt="" width="44" height="44">
+            <span>Hafez System</span>
+        </div>
+        <p class="home-eyebrow home-eyebrow--hero mt-3 mb-3"><span class="home-eyebrow__dot" aria-hidden="true"></span>منصة إدارة مسابقات حفظ القرآن</p>
         <h1 id="registration-status-title" class="hafez-registration-status-title">متابعة تسجيل الطالب</h1>
         <p class="hafez-registration-status-description">أدخل رقم التسجيل لمعرفة آخر حالة للطلب.</p>
 
@@ -26,7 +31,7 @@
                 <input class="form-control form-control-lg hafez-registration-status-input @error('registration_number') is-invalid @enderror" id="registration_number" name="registration_number" value="{{ old('registration_number') }}" placeholder="2026-56455" required inputmode="numeric" dir="ltr" aria-describedby="registration-format registration-help">
                 @error('registration_number')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                 <div id="registration-help" class="form-text hafez-registration-status-help">استخدم الرقم الذي ظهر لك بعد إرسال طلب التسجيل.</div>
-                <button class="btn btn-success hafez-registration-status-submit" type="submit">متابعة الحالة</button>
+                <button class="btn btn-success btn-lg home-btn-primary hafez-registration-status-submit" type="submit">متابعة الحالة</button>
             </form>
         </div>
 
@@ -57,5 +62,6 @@
         <footer class="hafez-registration-status-footer"><a href="{{ route('registrations.create') }}">العودة إلى تسجيل طالب</a></footer>
     </section>
 </main>
+<x-public-footer />
 </body>
 </html>

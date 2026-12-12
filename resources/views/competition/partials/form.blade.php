@@ -18,22 +18,28 @@
             </div>
             <div class="col-12">
                 <h2 class="h6 text-success border-bottom pb-2">المواعيد</h2>
+                @php($scheduleTimezone = old('organizer_timezone', $competition?->organizer_timezone ?? 'UTC'))
+                <label class="form-label" for="organizer_timezone">المنطقة الزمنية للمنظّم</label>
+                <input class="form-control" id="organizer_timezone" name="organizer_timezone" list="iana-timezones" value="{{ $scheduleTimezone }}" required maxlength="64" autocomplete="off" dir="ltr">
+                <datalist id="iana-timezones"><option value="Africa/Cairo"><option value="Asia/Riyadh"><option value="Asia/Dubai"><option value="Europe/London"><option value="Europe/Paris"><option value="America/New_York"><option value="America/Los_Angeles"><option value="UTC"></datalist>
+                <div class="form-text">تُدخل كل المواعيد بهذه المنطقة. المنطقة المحفوظة: <span data-organizer-zone-label>{{ $scheduleTimezone }}</span>.</div>
+                @error('organizer_timezone')<div class="text-danger small">{{ $message }}</div>@enderror
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="registration_start_date">بداية التسجيل</label>
-                <x-ui.date-input name="registration_start_date" label="بداية التسجيل" type="datetime" :value="$competition?->registration_start_date?->format('Y-m-d\\TH:i')" :required="true" />
+                <x-ui.date-input name="registration_start_date" label="بداية التسجيل" type="datetime" :value="$competition?->registration_start_date?->setTimezone($scheduleTimezone)->format('Y-m-d\\TH:i')" :required="true" />
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="registration_end_date">نهاية التسجيل</label>
-                <x-ui.date-input name="registration_end_date" label="نهاية التسجيل" type="datetime" :value="$competition?->registration_end_date?->format('Y-m-d\\TH:i')" :required="true" />
+                <x-ui.date-input name="registration_end_date" label="نهاية التسجيل" type="datetime" :value="$competition?->registration_end_date?->setTimezone($scheduleTimezone)->format('Y-m-d\\TH:i')" :required="true" />
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="exam_start_date">بداية الاختبارات</label>
-                <x-ui.date-input name="exam_start_date" label="بداية الاختبارات" type="datetime" :value="$competition?->exam_start_date?->format('Y-m-d\\TH:i')" :required="true" />
+                <x-ui.date-input name="exam_start_date" label="بداية الاختبارات" type="datetime" :value="$competition?->exam_start_date?->setTimezone($scheduleTimezone)->format('Y-m-d\\TH:i')" :required="true" />
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="exam_end_date">نهاية الاختبارات</label>
-                <x-ui.date-input name="exam_end_date" label="نهاية الاختبارات" type="datetime" :value="$competition?->exam_end_date?->format('Y-m-d\\TH:i')" :required="true" />
+                <x-ui.date-input name="exam_end_date" label="نهاية الاختبارات" type="datetime" :value="$competition?->exam_end_date?->setTimezone($scheduleTimezone)->format('Y-m-d\\TH:i')" :required="true" />
             </div>
             <div class="col-12">
                 <x-ui.text-input name="location" label="الموقع" :value="$competition?->location" :required="true" />
@@ -101,6 +107,19 @@
 </form>
 <script>
 document.querySelectorAll('[data-scope-option]').forEach((radio) => radio.addEventListener('change', () => document.getElementById('target-governorate-wrap')?.classList.toggle('d-none', radio.value !== 'governorate' || !radio.checked)));
+
+const organizerTimezone = document.getElementById('organizer_timezone');
+if (organizerTimezone) {
+    if (!organizerTimezone.dataset.initialized) {
+        organizerTimezone.dataset.initialized = 'true';
+        @if(!$competition && !old('organizer_timezone'))
+        try { organizerTimezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone || organizerTimezone.value; } catch (_) {}
+        @endif
+    }
+    const timezoneLabel = document.querySelector('[data-organizer-zone-label]');
+    if (timezoneLabel) timezoneLabel.textContent = organizerTimezone.value;
+    organizerTimezone.addEventListener('input', () => { if (timezoneLabel) timezoneLabel.textContent = organizerTimezone.value; });
+}
 
 document.querySelectorAll('[data-scoring-builder]').forEach((builder) => {
     const toggle = builder.querySelector('[data-scoring-toggle]');

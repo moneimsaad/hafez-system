@@ -25,7 +25,7 @@ test('registration availability distinguishes scheduled, active, and ended perio
 
     Carbon::setTestNow('2026-12-06 09:59:59');
     expect($service->registrationAvailability($competition)['label'])->toBe('يفتح التسجيل قريباً')
-        ->and($service->registrationAvailability($competition)['message'])->toContain('2026-12-06 الساعة 10:00')
+        ->and($service->registrationAvailability($competition)['message'])->toContain('الموعد المحدد')
         ->and($service->isRegistrationOpen($competition))->toBeFalse();
 
     Carbon::setTestNow('2026-12-06 10:00:00');

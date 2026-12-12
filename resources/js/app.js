@@ -133,6 +133,22 @@ window.addEventListener('beforeprint', prepareCertificatePrintLayout);
 window.addEventListener('afterprint', restoreCertificateScreenLayout);
 
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-localized-time]').forEach((element) => {
+        const instant = new Date(element.dateTime);
+        if (Number.isNaN(instant.getTime())) return;
+        const dateOnly = element.dataset.dateOnly === 'true';
+        const options = dateOnly
+            ? {year: 'numeric', month: '2-digit', day: '2-digit'}
+            : {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'};
+        const formatter = new Intl.DateTimeFormat(undefined, options);
+        element.textContent = formatter.format(instant);
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const label = element.nextElementSibling?.matches('[data-localized-timezone]')
+            ? element.nextElementSibling
+            : null;
+        if (label) label.textContent = timezone;
+        element.title = `UTC: ${instant.toISOString()}`;
+    });
     const homeHeaderNav = document.querySelector('#homeHeaderNav');
     if (homeHeaderNav) {
         const homeHeaderToggle = document.querySelector('[aria-controls="homeHeaderNav"]');
@@ -145,6 +161,48 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         });
+    }
+
+    const homeHeader = document.querySelector('.home-header');
+    if (homeHeader) {
+        const syncHeaderScroll = () => {
+            homeHeader.classList.toggle('is-scrolled', window.scrollY > 12);
+            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+            const progress = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+            homeHeader.style.setProperty('--scroll-progress', progress.toFixed(4));
+        };
+        syncHeaderScroll();
+        window.addEventListener('scroll', syncHeaderScroll, {passive: true});
+        window.addEventListener('resize', syncHeaderScroll, {passive: true});
+    }
+
+    if (document.body.classList.contains('home-page')) {
+
+        const revealItems = [...document.querySelectorAll('.home-reveal')];
+        if (revealItems.length > 0) {
+            if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                const observer = new IntersectionObserver((entries, obs) => {
+                    entries.forEach((entry) => {
+                        if (!entry.isIntersecting) return;
+                        entry.target.classList.add('is-visible');
+                        obs.unobserve(entry.target);
+                    });
+                }, {threshold: 0.08, rootMargin: '0px 0px -30px 0px'});
+                revealItems.forEach((item) => observer.observe(item));
+            } else {
+                revealItems.forEach((item) => item.classList.add('is-visible'));
+            }
+        }
+
+        if (window.matchMedia('(hover: hover)').matches) {
+            document.querySelectorAll('.home-audience-card, .home-feature-card, .home-comparison-card--after, .home-competition-card').forEach((card) => {
+                card.addEventListener('pointermove', (event) => {
+                    const rect = card.getBoundingClientRect();
+                    card.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+                    card.style.setProperty('--my', `${event.clientY - rect.top}px`);
+                });
+            });
+        }
     }
 
     document.querySelectorAll('[data-validation-summary]').forEach((summary) => {

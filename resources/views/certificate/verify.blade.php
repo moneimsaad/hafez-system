@@ -12,10 +12,12 @@
     @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
 <body class="hafez-public-shell">
+    <x-public-header />
     <main class="hafez-public-main">
+        <x-public-backdrop />
         <div class="hafez-verification-wrap">
             <header class="hafez-verification-header">
-                <span class="hafez-verification-kicker">Hafez System</span>
+                <span class="home-eyebrow home-eyebrow--hero mb-3"><span class="home-eyebrow__dot" aria-hidden="true"></span>Hafez System</span>
                 <h1>التحقق من الشهادة</h1>
                 <p>أدخل رقم الشهادة للتحقق من صحتها وبياناتها</p>
             </header>
@@ -26,7 +28,7 @@
                     <form method="GET" action="{{ route('certificates.verify.form') }}" class="hafez-verification-form d-flex gap-2" dir="rtl">
                         <label for="certificate_number" class="visually-hidden">رقم الشهادة</label>
                         <input id="certificate_number" class="form-control hafez-verification-number" name="certificate_number" value="{{ old('certificate_number', $certificateNumber) }}" placeholder="أدخل رقم الشهادة" autocomplete="off" dir="ltr" required>
-                        <button class="btn btn-success text-nowrap" type="submit">تحقق</button>
+                        <button class="btn btn-success home-btn-primary text-nowrap" type="submit">تحقق</button>
                     </form>
                 </div>
             </section>
@@ -73,5 +75,6 @@
             <a href="{{ url('/') }}" class="hafez-verification-home">العودة إلى الصفحة الرئيسية</a>
         </div>
     </main>
+    <x-public-footer />
 </body>
 </html>

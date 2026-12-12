@@ -7,6 +7,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="hafez-public-shell certificate-public-preview">
+    <x-public-header class="no-print" />
     <main class="certificate-public-preview__main">
         @include('certificate.partials.certificate-sheet')
         @if (blank($certificate->presentation_snapshot))
@@ -18,5 +19,6 @@
             <button class="btn btn-success px-4" type="button" onclick="window.print()">طباعة</button>
         </div>
     </main>
+    <x-public-footer class="no-print" />
 </body>
 </html>

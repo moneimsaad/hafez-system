@@ -41,11 +41,11 @@
                 </td>
                 <td>{{ $competition->competition_branches_count }}</td>
                 <td><span class="badge text-bg-{{ $competition->registration_ready ? 'success' : 'secondary' }}">{{ $competition->registration_ready ? 'جاهزة' : 'تحتاج إعداد' }}</span>@if(!$competition->competition_branches_count)<div class="small text-muted mt-1">لا توجد مستويات</div>@elseif(!$competition->creator?->username)<div class="small text-muted mt-1">الرابط العام غير مكتمل</div>@elseif(!$competition->registration_ready)<div class="small text-muted mt-1">التسجيل غير مضبوط</div>@endif</td>
-                <td>{{ $competition->registration_start_date?->format('Y-m-d H:i') }}<br>
-                    <span class="text-muted small">إلى {{ $competition->registration_end_date?->format('Y-m-d H:i') }}</span>
+                <td><x-ui.localized-time :value="$competition->registration_start_date" /><br>
+                    <span class="text-muted small">إلى <x-ui.localized-time :value="$competition->registration_end_date" /></span>
                 </td>
-                <td>{{ $competition->exam_start_date?->format('Y-m-d H:i') }}<br>
-                    <span class="text-muted small">إلى {{ $competition->exam_end_date?->format('Y-m-d H:i') }}</span>
+                <td><x-ui.localized-time :value="$competition->exam_start_date" /><br>
+                    <span class="text-muted small">إلى <x-ui.localized-time :value="$competition->exam_end_date" /></span>
                 </td>
                 <td>
                     <x-ui.action-buttons>
@@ -69,7 +69,7 @@
                     <div class="d-flex justify-content-between align-items-start gap-2"><h2 class="h6 mb-0">{{ $competition->title }}</h2><span class="badge text-bg-{{ $registrationAvailability['tone'] }}">{{ $registrationAvailability['label'] }}</span></div>
                     <p class="small text-muted mt-2 mb-3">{{ $registrationAvailability['message'] }}</p>
                     <p class="small text-muted mt-2 mb-3">{{ $competition->publication_scope === 'nationwide' ? 'جميع المحافظات' : ($competition->publication_scope === 'governorate' ? 'محافظة '.$competition->target_governorate : 'خاص بالرابط') }}</p>
-                    <dl class="competition-mobile-card__details"><div><dt>المستويات</dt><dd>{{ $competition->competition_branches_count }}</dd></div><div><dt>الجاهزية</dt><dd>{{ $competition->registration_ready ? 'جاهزة' : 'تحتاج إعداد' }}</dd></div><div><dt>التسجيل</dt><dd>{{ $competition->registration_start_date?->format('Y-m-d H:i') }} — {{ $competition->registration_end_date?->format('Y-m-d H:i') }}</dd></div><div><dt>الاختبارات</dt><dd>{{ $competition->exam_start_date?->format('Y-m-d H:i') }} — {{ $competition->exam_end_date?->format('Y-m-d H:i') }}</dd></div></dl>
+                    <dl class="competition-mobile-card__details"><div><dt>المستويات</dt><dd>{{ $competition->competition_branches_count }}</dd></div><div><dt>الجاهزية</dt><dd>{{ $competition->registration_ready ? 'جاهزة' : 'تحتاج إعداد' }}</dd></div><div><dt>التسجيل</dt><dd><x-ui.localized-time :value="$competition->registration_start_date" /> — <x-ui.localized-time :value="$competition->registration_end_date" /></dd></div><div><dt>الاختبارات</dt><dd><x-ui.localized-time :value="$competition->exam_start_date" /> — <x-ui.localized-time :value="$competition->exam_end_date" /></dd></div></dl>
                     <div class="d-grid gap-2"><a href="{{ route('competitions.show', $competition) }}" class="btn btn-outline-success">إدارة المسابقة</a><a href="{{ route('competitions.edit', $competition) }}" class="btn btn-outline-secondary">تعديل</a>@if($competition->registration_ready)<a href="{{ $publicUrl }}" target="_blank" rel="noopener" class="btn {{ $registrationAvailability['is_open'] ? 'btn-success' : 'btn-outline-success' }}">{{ $registrationAvailability['is_open'] ? 'فتح صفحة التسجيل' : 'معاينة صفحة التسجيل' }}</a>@else<span class="btn btn-outline-secondary disabled" aria-disabled="true">الرابط غير جاهز</span>@endif</div>
                 </article>
             @endforeach

@@ -16,8 +16,14 @@ docs/*
 !docs/HAFEZ_MASTER_PROGRESS.md
 !docs/OWNER_ACTION_CHECKLIST.md
 !docs/R4_ACCEPTANCE_AND_DEPLOYMENT_REPORT.md
+!docs/R5_FINAL_RELEASE_AND_DEPLOYMENT_REPORT.md
+!docs/SEO_PERFORMANCE_AND_ORGANIC_GROWTH_REPORT.md
 !docs/growth/
 docs/growth/*
+!docs/growth/performance/
+docs/growth/performance/*
+!docs/growth/performance/SEO_BASELINE_DATA.md
+!docs/growth/drafts/R4_COVER_IMAGE_SOURCES.md
 !docs/growth/MARKET_RESEARCH.md
 !docs/growth/TARGET_AUDIENCE.md
 !docs/growth/COMPETITOR_ANALYSIS.md
@@ -39,6 +45,7 @@ docs/growth/drafts/*
 !docs/growth/drafts/participant-data-minimization.md
 !docs/growth/drafts/post-competition-archive.md
 !docs/growth/drafts/R4_COVER_IMAGE_SOURCES.md
+!docs/PRIMARY_PROJECT_CONSOLIDATION_REPORT.md
 .env
 .env.backup
 .env.production

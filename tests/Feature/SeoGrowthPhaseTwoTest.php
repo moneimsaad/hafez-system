@@ -111,10 +111,10 @@ test('authentication pages use contextual titles while remaining excluded from i
 test('public landing copy avoids unsupported numerical and outcome guarantees', function () {
     $this->get('/')
         ->assertOk()
-        ->assertSee('عند تعدد المشاركين', false)
-        ->assertSee('استقبل الطلبات وتابعها ضمن سجلات المسابقة', false)
-        ->assertSee('استعرض الدرجات والترتيب، ثم اعتمد النتائج من صفحة النتائج.', false)
-        ->assertSee('أصدر الشهادات المستحقة وفق نتائج المسابقة', false)
+        ->assertSee('نظّم مسابقتك القرآنية من التسجيل', false)
+        ->assertSee('استقبل الطلبات وتابع حالتها في سجلات المسابقة', false)
+        ->assertSee('راجع الترتيب واعتمد النتائج وفق إجراءات الجهة', false)
+        ->assertSee('أصدر شهادات المستحقين بعد اعتماد النتائج', false)
         ->assertDontSee('3 جهات × 1000 طالب', false)
         ->assertDontSee('اعتمد النتائج بضغطة', false)
         ->assertDontSee('أصدر شهادات لجميع المشاركين', false)
@@ -231,7 +231,7 @@ test('preview author LinkedIn link is omitted when missing or outside the confir
         $this->get('/knowledge/planning-quran-memorization-competition')
             ->assertOk()
             ->assertSee('بقلم منعم سعد')
-            ->assertDontSee('href="https://www.linkedin.com/', false)
+            ->assertDontSee('بقلم <a href="https://www.linkedin.com/', false)
             ->assertDontSee('"url":"https://www.linkedin.com/', false);
     }
 });
@@ -268,7 +268,8 @@ test('public author is limited to configured local articles independent of previ
     $this->get('/knowledge/unlisted-author-article')
         ->assertOk()
         ->assertDontSee('منعم سعد')
-        ->assertDontSee('linkedin.com/in/moneimbadr', false);
+        ->assertDontSee('بقلم <a href="https://www.linkedin.com/in/moneimbadr/', false)
+        ->assertDontSee('"author":{"@type":"Person","name":"منعم سعد","url":"https://www.linkedin.com/in/moneimbadr/"}', false);
 });
 
 test('empty knowledge archive is noindex and excluded from sitemap until published content exists', function () {

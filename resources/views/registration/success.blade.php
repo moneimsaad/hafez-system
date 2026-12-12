@@ -6,10 +6,16 @@
     <x-seo-meta title="تأكيد طلب التسجيل | سيستم حافظ" description="تم استلام طلب التسجيل. احتفظ برقم التسجيل لمتابعة حالته." canonical="/registration-success" robots="noindex,nofollow" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="hafez-auth-shell">
-    <main class="container py-4 py-lg-5">
+<body class="hafez-auth-shell hafez-public-shell">
+    <x-public-header />
+    <main class="container py-4 py-lg-5 hafez-public-main-shell">
+        <x-public-backdrop />
         <div class="row justify-content-center"><div class="col-12 col-xl-9">
-            <div class="text-center mb-4"><div class="text-success fs-1 mb-3" aria-hidden="true">✓</div><h1 class="h2 text-success mb-2">تم تسجيل طلبك بنجاح</h1><p class="text-muted mb-0">تم استلام بيانات الطالب، وسيتم مراجعة الطلب من الجهة المنظمة.</p></div>
+            <div class="text-center mb-4">
+                <div class="home-empty-icon mb-3" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></div>
+                <h1 class="h2 text-success fw-bold mb-2">تم تسجيل طلبك بنجاح</h1>
+                <p class="text-muted mb-0">تم استلام بيانات الطالب، وسيتم مراجعة الطلب من الجهة المنظمة.</p>
+            </div>
             <div class="card hafez-card border-0 mb-4"><div class="card-body p-4 p-lg-5">
                 <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3 mb-3"><div><p class="small text-success fw-bold mb-1">رقم التسجيل</p><p class="h2 mb-0 font-monospace" dir="ltr">{{ $registration->registration_number }}</p></div><button type="button" class="btn btn-outline-success" data-copy-registration="{{ $registration->registration_number }}">نسخ الرقم</button></div>
                 <p class="small text-muted mb-0">احتفظ بهذا الرقم لمتابعة حالة التسجيل.</p>
@@ -28,5 +34,6 @@
         </div></div>
     </main>
 <script>document.querySelector('[data-copy-registration]')?.addEventListener('click',async function(){try{await navigator.clipboard.writeText(this.dataset.copyRegistration);const f=document.querySelector('[data-copy-feedback]');f?.classList.remove('d-none');setTimeout(()=>f?.classList.add('d-none'),2500)}catch(e){}});</script>
+<x-public-footer />
 </body>
 </html>

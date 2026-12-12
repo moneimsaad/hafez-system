@@ -9,8 +9,10 @@
 <x-seo-meta title="تسجيل متسابق في مسابقة قرآنية | سيستم حافظ" description="اختر المسابقة والمستوى وأرسل طلب التسجيل إلى الجهة المنظمة." canonical="/registrations/create" robots="noindex,follow" />
 @endif
 @vite(['resources/css/app.css','resources/js/app.js'])</head>
-<body class="hafez-auth-shell">
-<main class="container py-4 py-lg-5">
+<body class="hafez-auth-shell hafez-public-shell">
+<x-public-header />
+<main class="container py-4 py-lg-5 hafez-public-main-shell">
+<x-public-backdrop />
 @php($registrationOpen = $registrationOpen ?? true)
 @php($registrationClosed = isset($selectedCompetition) && ! $registrationOpen)
 @php($registrationStatus = $registrationStatus ?? (isset($selectedCompetition) ? $selectedCompetition->display_status : null))
@@ -19,6 +21,7 @@
 <div class="row justify-content-center">
 <div class="col-12 col-xl-10">
 <div class="hafez-auth-brand text-center mb-4">
+<span class="home-eyebrow home-eyebrow--hero mb-3"><span class="home-eyebrow__dot" aria-hidden="true"></span>التسجيل في المسابقة</span>
 <h1>{{ isset($selectedCompetition) ? 'التسجيل في '.$selectedCompetition->title : 'تسجيل طالب في المسابقة' }}</h1>
 <p>{{ isset($selectedCompetition) ? 'أدخل البيانات الأساسية لإرسال طلب التسجيل في هذه المسابقة.' : 'اختر المسابقة والمستوى ثم أدخل البيانات الأساسية للتسجيل.' }}</p>
 </div>
@@ -27,7 +30,7 @@
     <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-3">
         <div>
             <h2 class="h4 mb-2">التسجيل غير متاح حالياً</h2>
-            <p class="mb-0">{{ $registrationMessage }}</p>
+            <p class="mb-0">{{ $registrationMessage }} @if($registrationStatus === 'يفتح التسجيل قريباً') <x-ui.localized-time :value="$selectedCompetition->registration_start_date" /> @elseif($registrationOpen) ينتهي <x-ui.localized-time :value="$selectedCompetition->registration_end_date" /> @endif</p>
         </div>
         <div class="text-sm-end small">
             <div class="mb-2"><span class="fw-bold">حالة التسجيل:</span> <span class="badge text-bg-{{ $registrationTone }}">{{ $registrationStatus }}</span></div>
@@ -41,7 +44,7 @@
 <div class="col-lg-7"><p class="small text-success fw-bold mb-2">تفاصيل التسجيل</p><h2 class="h4 mb-3">{{ $selectedCompetition->title }}</h2>
 <dl class="row mb-0"><dt class="col-sm-4 text-muted">الجهة المنظمة</dt><dd class="col-sm-8">{{ $selectedCompetition->creator?->organization_name ?: $selectedCompetition->creator?->name ?: 'الجهة المنظمة للمسابقة' }}</dd>
 <dt class="col-sm-4 text-muted">نطاق المشاركة</dt><dd class="col-sm-8">{{ $selectedCompetition->publication_scope === 'nationwide' ? 'جميع محافظات مصر' : ($selectedCompetition->publication_scope === 'governorate' ? 'سكان محافظة '.$selectedCompetition->target_governorate : 'التسجيل متاح عبر رابط المسابقة') }}</dd>
-<dt class="col-sm-4 text-muted">فترة التسجيل</dt><dd class="col-sm-8">يبدأ التسجيل في <span dir="ltr">{{ optional($selectedCompetition->registration_start_date)->format('Y-m-d') }}</span> وينتهي في <span dir="ltr">{{ optional($selectedCompetition->registration_end_date)->format('Y-m-d') }}</span>.</dd></dl></div>
+<dt class="col-sm-4 text-muted">فترة التسجيل</dt><dd class="col-sm-8">يبدأ التسجيل في <x-ui.localized-time :value="$selectedCompetition->registration_start_date" /> وينتهي في <x-ui.localized-time :value="$selectedCompetition->registration_end_date" />.</dd></dl></div>
 <div class="col-lg-5"><p class="small text-muted mb-2">مستويات المسابقة المتاحة</p>
 @if($selectedCompetition->competitionBranches->isNotEmpty())<div class="d-flex flex-wrap gap-2">@foreach($selectedCompetition->competitionBranches as $level)<span class="badge rounded-pill text-bg-light border px-3 py-2">{{ $level->name }} <span class="text-muted">({{ $level->memorization_amount }})</span></span>@endforeach</div>@else<p class="text-muted mb-0">لا توجد مستويات متاحة حالياً.</p>@endif</div>
 </div></div></div>
@@ -62,7 +65,7 @@
         <div class="col-12 col-md-6 col-xl-4"><article class="card h-100 border-0 shadow-sm"><div class="card-body p-4 d-flex flex-column">
             <h3 class="h5 mb-2">{{ $availableCompetition->title }}</h3>
             <p class="small text-muted mb-3">الجهة المنظمة: {{ $availableCompetition->creator?->organization_name ?: $availableCompetition->creator?->name ?: 'الجهة المنظمة' }}</p>
-            <div class="small mb-3"><div class="mb-1"><strong>فترة التسجيل:</strong> يبدأ في <span dir="ltr">{{ optional($availableCompetition->registration_start_date)->format('Y-m-d') }}</span> وينتهي في <span dir="ltr">{{ optional($availableCompetition->registration_end_date)->format('Y-m-d') }}</span></div><div><strong>المستويات:</strong> {{ $availableCompetition->competitionBranches->pluck('name')->join('، ') }}</div></div>
+            <div class="small mb-3"><div class="mb-1"><strong>فترة التسجيل:</strong> يبدأ في <x-ui.localized-time :value="$availableCompetition->registration_start_date" /> وينتهي في <x-ui.localized-time :value="$availableCompetition->registration_end_date" /></div><div><strong>المستويات:</strong> {{ $availableCompetition->competitionBranches->pluck('name')->join('، ') }}</div></div>
             <a class="btn btn-success mt-auto" href="{{ route('competitions.public-register', $availableCompetition) }}">التسجيل في المسابقة</a>
         </div></article></div>
         @endforeach
@@ -237,5 +240,6 @@ function updateNationalIdFields(){
 }
 if(nationalId){nationalId.addEventListener('input',updateNationalIdFields);updateNationalIdFields();}
 </script>
+<x-public-footer />
 </body>
 </html>
