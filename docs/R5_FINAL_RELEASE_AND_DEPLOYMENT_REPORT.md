@@ -103,7 +103,7 @@
 
 - مرشح المصدر الذي نُشر: `output/release-candidate/hafez-hostinger-clean-20261212-r5-final/`، سجل المصدر السابق `5c3f2b12c44fe160ffdb28e5e99a0f95acf49b5a` مع تغييرات R5 المحلية التي أصبحت الآن مرشحة للـcommit.
 - بصمة `SHA256SUMS.txt`: `C390C9C8956595A588F6A5BC7AA56645BF7D2AB26B92E09F668F2C71F9D4124A`. أكد الخادم تطابق جميع بصمات ملفات الحمولة الـ7071.
-- بقي إصدار Git النهائي وPush إلى `origin/main` بعد مراجعة الفروقات غير المودعة؛ لا يوجد Force Push. سيُسجّل SHA النهائي في التسليم بعد إنشاء الـcommit.
+- أُنشئ commit الإصدار `76d1a3851531cc29bd36be0de25c35369c8fa77a` بعنوان `release: Hafez System R5 - Unified Production Release` على فرع الإصدار، ثم دُفع Fast-forward إلى `origin/main` دون Force Push. تطابق SHA البعيد مع المحلي بعد الدفع: `76d1a3851531cc29bd36be0de25c35369c8fa77a`.
 - لا تزال إجراءات النطاق `www` والنسخ الدورية وتسليم OTP الفعلي عناصر منفصلة مؤجلة؛ لم تتغير DNS أو SSL أو GA4 أو SMTP ضمن نشر R5.
 
 ## البنود المؤجلة
